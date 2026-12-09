@@ -123,6 +123,10 @@ PowerShell 把 `.venv\Scripts\...` 换成 `.\.venv\Scripts\...` 即可。
 - [OCLR](https://github.com/OCLR-dev/OCLR-website)：图池展示与赛事网站整体参考
 - [ani.linxy.dev](https://ani.linxy.dev/)：抽卡 + 卡包货币系统设计参考
 
+## 设计稿
+
+初版设计草稿见 [design/初版设计稿.md](design/初版设计稿.md)：卡牌稀有度评价维度（rank / otr / 作图 / mutual）、货币产出（活跃与赛事奖励）、pooler/pooltester 奖励、赛事 elo 要求等原始构想。
+
 ## 后续规划
 
 - 卡面数据：管理员手动导入 + 爬取前 10 万 global ranking 玩家，按 ranking/follow/谱面订阅数公式计算稀有度；卡面绘制另找人员负责
