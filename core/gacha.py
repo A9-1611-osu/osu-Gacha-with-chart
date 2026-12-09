@@ -3,9 +3,10 @@
 卡面数据目前是占位的默认数据，后续会换成 osu! 玩家数据。
 
 卡池规则（2026-12 重新设计）：
-- 普通卡包 10 币 = 1 抽；十连保底一张 R 及以上
+- 普通卡包 10 币 = 1 包 = 5 张卡；每包保底一张 R 及以上
 - SR 概率约 1/50，且 50 抽内保底（出 SR/SSR 重置计数）
 - SSR 概率约 1/150，无保底
+- 重复角色按稀有度折算 20% 价值的卡币（N 2 / R 8 / SR 32 / SSR 120）
 - UR 仅定制卡，不进卡池；定制价 = 150 抽对应货币（1500 币）
 """
 
@@ -16,6 +17,7 @@ from django.db import transaction
 
 from .models import (
     Card,
+    CardCoinTransaction,
     CardPack,
     CoinTransaction,
     Mappool,
@@ -36,11 +38,14 @@ RARITY_COLORS = {
 
 CUSTOM_CARD_PRICE = 1500  # 150 抽对应货币
 SR_PITY = 50  # SR 保底抽数
+PACK_SIZE = 5  # 每包卡数
+CARD_VALUES = {1: 10, 2: 40, 3: 160, 4: 600}  # 各稀有度卡面价值
+DUST_RATE = 0.2  # 重复卡折算比例
 
 DEFAULT_PACKS = [
     {
         "name": "普通卡包",
-        "description": "标准卡包，10 币一抽。十连保底 R。",
+        "description": "标准卡包，10 币一包 5 张，每包保底 R。重复角色折算 20% 价值卡币。",
         "price": 10,
         "weights": {"1": 77.0, "2": 20.33, "3": 2.0, "4": 0.67},
     },
@@ -124,28 +129,56 @@ def _draw_one(user, weights: dict[int, float]) -> Card | None:
     return _random_card(rarity)
 
 
-def _draw_many(user, pack: CardPack, count: int) -> list[Card]:
-    """连抽 count 次（调用方需在事务内并持有 user 行锁）：
-    逐抽走 SR 保底；十连时若无 R 及以上，最后一抽强制升为 R+。"""
+def change_card_coins(user, amount: int, reason: str):
+    """增减卡币并记录流水（需在事务内并持有 user 行锁）。"""
+    if amount < 0 and user.card_coins < -amount:
+        raise ValueError("卡币不足。")
+    user.card_coins += amount
+    user.save(update_fields=["card_coins"])
+    CardCoinTransaction.objects.create(user=user, amount=amount, reason=reason)
+
+
+def dust_value(card: Card) -> int:
+    return int(CARD_VALUES.get(card.rarity, 0) * DUST_RATE)
+
+
+def _draw_many(user, pack: CardPack, packs: int) -> list[dict]:
+    """连开 packs 包（每包 PACK_SIZE 张，调用方需在事务内并持有 user 行锁）：
+    逐抽走 SR 保底；每包若无 R 及以上，最后一张强制升为 R+。
+    重复角色不重复入库，按稀有度折算 DUST_RATE 价值的卡币。
+    返回 [{"card": card, "converted": bool, "gain": int}, ...]。"""
     weights = _available_weights(pack)
-    cards = []
-    for _ in range(count):
-        card = _draw_one(user, weights)
-        if card is None:
-            raise ValueError("卡池为空，无法抽卡。")
-        cards.append(card)
-    if count == 10 and all(c.rarity == 1 for c in cards):
-        rarity = _pick_rarity(weights, min_rarity=2)
-        replacement = _random_card(rarity) if rarity else None
-        if replacement is not None:
-            cards[-1] = replacement  # 保底替换不影响 SR 计数
-    for card in cards:
-        UserCard.objects.create(user=user, card=card, source="pack")
+    owned = set(user.cards.values_list("card_id", flat=True))
+    results = []
+    for _ in range(packs):
+        cards = []
+        for _ in range(PACK_SIZE):
+            card = _draw_one(user, weights)
+            if card is None:
+                raise ValueError("卡池为空，无法抽卡。")
+            cards.append(card)
+        if all(c.rarity == 1 for c in cards):
+            rarity = _pick_rarity(weights, min_rarity=2)
+            replacement = _random_card(rarity) if rarity else None
+            if replacement is not None:
+                cards[-1] = replacement  # 保底替换不影响 SR 计数
+        for card in cards:
+            if card.id in owned:
+                gain = dust_value(card)
+                if gain:
+                    change_card_coins(
+                        user, gain, f"重复角色折算：{card.name}"
+                    )
+                results.append({"card": card, "converted": True, "gain": gain})
+            else:
+                UserCard.objects.create(user=user, card=card, source="pack")
+                owned.add(card.id)
+                results.append({"card": card, "converted": False, "gain": 0})
     user.save(update_fields=["pulls_since_sr"])
-    return cards
+    return results
 
 
-def open_packs(user, pack: CardPack, count: int) -> list[Card]:
+def open_packs(user, pack: CardPack, count: int) -> list[dict]:
     """从背包消耗 count 个卡包并连开。"""
     with transaction.atomic():
         locked = type(user).objects.select_for_update().get(id=user.id)
@@ -154,12 +187,12 @@ def open_packs(user, pack: CardPack, count: int) -> list[Card]:
         )
         if len(packs) < count:
             raise ValueError("卡包数量不足。")
-        cards = _draw_many(locked, pack, count)
+        results = _draw_many(locked, pack, count)
         UserPack.objects.filter(id__in=[p.id for p in packs]).delete()
-        return cards
+        return results
 
 
-def buy_and_open(user, pack: CardPack, count: int) -> list[Card]:
+def buy_and_open(user, pack: CardPack, count: int) -> list[dict]:
     """购买卡包并立即打开（不经过背包）。"""
     with transaction.atomic():
         locked = type(user).objects.select_for_update().get(id=user.id)

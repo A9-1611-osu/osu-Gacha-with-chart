@@ -21,6 +21,20 @@ def _json_body(request):
         return None
 
 
+def _serialize_results(results: list[dict]) -> list[dict]:
+    return [
+        {
+            "name": r["card"].name,
+            "description": r["card"].description,
+            "rarity": r["card"].rarity,
+            "avatar_url": r["card"].avatar_url,
+            "converted": r["converted"],
+            "gain": r["gain"],
+        }
+        for r in results
+    ]
+
+
 @require_POST
 def buy_pack(request):
     """购买卡包并立即打开，返回抽到的卡。"""
@@ -37,18 +51,16 @@ def buy_pack(request):
     if count not in (1, 10):
         return _error("购买数量只能为 1 或 10。")
     try:
-        cards = buy_and_open(user, pack, count)
+        results = buy_and_open(user, pack, count)
     except ValueError as exc:
         return _error(str(exc))
-    user.refresh_from_db(fields=["coins", "pulls_since_sr"])
+    user.refresh_from_db(fields=["coins", "card_coins", "pulls_since_sr"])
     return JsonResponse(
         {
             "ok": True,
             "coins": user.coins,
-            "cards": [
-                {"name": c.name, "description": c.description, "rarity": c.rarity, "avatar_url": c.avatar_url}
-                for c in cards
-            ],
+            "card_coins": user.card_coins,
+            "cards": _serialize_results(results),
             "pulls_since_sr": user.pulls_since_sr,
         }
     )
@@ -69,17 +81,15 @@ def open_user_pack(request):
     if count not in (1, 10):
         return _error("开箱数量只能为 1 或 10。")
     try:
-        cards = open_packs(user, pack, count)
+        results = open_packs(user, pack, count)
     except ValueError as exc:
         return _error(str(exc))
-    user.refresh_from_db(fields=["pulls_since_sr"])
+    user.refresh_from_db(fields=["card_coins", "pulls_since_sr"])
     return JsonResponse(
         {
             "ok": True,
-            "cards": [
-                {"name": c.name, "description": c.description, "rarity": c.rarity, "avatar_url": c.avatar_url}
-                for c in cards
-            ],
+            "cards": _serialize_results(results),
+            "card_coins": user.card_coins,
             "remaining": UserPack.objects.filter(user=user, pack=pack).count(),
             "pulls_since_sr": user.pulls_since_sr,
         }

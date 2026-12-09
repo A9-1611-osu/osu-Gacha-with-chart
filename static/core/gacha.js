@@ -30,6 +30,15 @@
     });
   }
 
+  function updateCardCoins(cardCoins) {
+    if (cardCoins === undefined) return;
+    document.querySelectorAll("#card-coin-count, .card-coin-display").forEach((el) => {
+      el.textContent = el.classList.contains("card-coin-display")
+        ? `◈ ${cardCoins}`
+        : cardCoins;
+    });
+  }
+
   function updatePity(pullsSinceSr) {
     const pity = document.getElementById("pity-remaining");
     if (pity && pullsSinceSr !== undefined) pity.textContent = String(50 - pullsSinceSr);
@@ -59,6 +68,13 @@
       el.querySelector(".card-rarity").textContent = rarityName;
       el.querySelector(".card-name").textContent = c.name;
       el.querySelector(".card-desc").textContent = c.description;
+      if (c.converted) {
+        el.classList.add("card-converted");
+        const tag = document.createElement("p");
+        tag.className = "card-convert-tag";
+        tag.textContent = c.gain > 0 ? `重复 → ◈ ${c.gain}` : "重复";
+        el.appendChild(tag);
+      }
       box.appendChild(el);
     }
     result.classList.remove("hidden");
@@ -82,6 +98,7 @@
           }
           showError("");
           if (data.coins !== undefined) updateCoins(data.coins);
+          updateCardCoins(data.card_coins);
           updatePity(data.pulls_since_sr);
           renderCards(data.cards);
           // 背包开包后刷新以更新剩余数量

@@ -26,6 +26,7 @@
     <div class="site-user">
         {% if request.osu_user %}
             <a href="/gacha/" class="coin-display" title="货币，可在抽卡页购买卡包">🪙 {{ request.osu_user.coins }}</a>
+            <a href="/gacha/" class="card-coin-display" title="卡币，来自重复角色折算">◈ {{ request.osu_user.card_coins }}</a>
             {% if request.osu_user.avatar_url %}<img src="{{ request.osu_user.avatar_url }}" alt="">{% endif %}
             <span>{{ request.osu_user.username }}</span>
             <a href="/auth/logout/" class="small">退出</a>

@@ -66,12 +66,14 @@ if _db_engine == "postgresql":
     }
 else:
     # 本地零安装开发默认 SQLite
+    # timeout=30：多进程写（如分片爬取）时等待锁而不是立刻报 database is locked
     _db_path = Path(os.getenv("DATABASE_PATH", str(BASE_DIR / "data" / "db.sqlite3")))
     _db_path.parent.mkdir(parents=True, exist_ok=True)
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": str(_db_path),
+            "OPTIONS": {"timeout": 30},
         }
     }
 

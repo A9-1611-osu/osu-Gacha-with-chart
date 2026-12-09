@@ -18,11 +18,18 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=0, help="最多处理多少人，0 为全部")
         parser.add_argument("--delay", type=float, default=0.15)
+        parser.add_argument("--shards", type=int, default=1, help="分片总数（并行跑多个进程用）")
+        parser.add_argument("--shard", type=int, default=0, help="当前分片序号（0 起）")
 
     def handle(self, *args, **options):
         qs = Card.objects.filter(osu_id__isnull=False, stats_fetched=False).order_by(
             "global_rank", "osu_id"
         )
+        if options["shards"] > 1:
+            qs = qs.extra(
+                where=["osu_id %% %s = %s"],
+                params=[options["shards"], options["shard"] % options["shards"]],
+            )
         if options["limit"]:
             qs = qs[: options["limit"]]
         delay = options["delay"]

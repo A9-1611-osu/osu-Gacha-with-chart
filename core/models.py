@@ -24,6 +24,7 @@ class OsuUser(models.Model):
     avatar_url = models.CharField(max_length=512, default="")
     is_admin = models.BooleanField(default=False)
     coins = models.PositiveIntegerField(default=0)  # 抽卡货币
+    card_coins = models.PositiveIntegerField(default=0)  # 卡币（重复卡折算）
     pulls_since_sr = models.PositiveIntegerField(default=0)  # SR 保底计数
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -254,6 +255,17 @@ class TaskRecord(models.Model):
 
 class CoinTransaction(models.Model):
     user = models.ForeignKey(OsuUser, models.CASCADE, related_name="coin_transactions")
+    amount = models.IntegerField()  # 正为收入，负为支出
+    reason = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CardCoinTransaction(models.Model):
+    """卡币流水：重复卡折算等。"""
+
+    user = models.ForeignKey(
+        OsuUser, models.CASCADE, related_name="card_coin_transactions"
+    )
     amount = models.IntegerField()  # 正为收入，负为支出
     reason = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
