@@ -1,10 +1,13 @@
-# osu!Chart（Django 版）
+# osu!Chart
 
-osu! 图池自定义上传与公开展示网站。功能设计以 [o!TDB (otdb)](../otdb) 为主要参考：自由槽位、每槽位 mods、按 mods 调整的星数与属性、卡片式图池展示、收藏。
+作者：**Archer9**
+
+osu! 图池自定义上传与公开展示网站，附带抽卡/商城/交易等玩法。功能设计主要参考 [o!TDB (otdb)](https://github.com/Sheppsu/otdb) 与 [OCLR](https://github.com/OCLR-dev/OCLR-website) 两个仓库的图池实现。
 
 ## 技术栈
 
-- Python 3.12+ / Django 5.2，SQLite（本地零安装；部署时改 `DATABASES` 即可切 PostgreSQL）
+- Python 3.12+ / Django 5.2
+- 数据库：本地默认 SQLite 零安装；生产用 PostgreSQL（`.env` 里 `DB_ENGINE=postgresql` 切换，交易/货币的 `select_for_update` 行级锁在 PostgreSQL 下才真正生效）
 - osu! API v2：OAuth 登录（identify）+ client credentials 拉取谱面；带 mods 的星数走 `POST /beatmaps/{id}/attributes`
 
 ## 本地运行
@@ -29,13 +32,84 @@ PowerShell 把 `.venv\Scripts\...` 换成 `.\.venv\Scripts\...` 即可。
 
 ## 功能
 
+### 图池
+
 - **登录**：osu! OAuth，只保存 osu ID / 用户名 / 头像
-- **上传图池**：逐行添加（谱面 ID + 自由槽位 ≤12 字符 + mods 多选），或双列快速粘贴（可从 Google Sheets 复制）；槽位前缀自动勾选对应 mod（TB→FM）
+- **上传图池**：逐行添加（谱面 ID + 自由槽位 ≤12 字符 + mods 多选 HD/HR/DT/FM/EZ/HT/NC/FL），或双列快速粘贴（可从 Google Sheets 复制）；填 bid 后即时显示谱面封面；槽位前缀自动勾选对应 mod（TB→FM）
 - **星数**：含 EZ/HR/DT/HT/NC 的槽位由 osu! attributes 接口按 mods 重算；列表页显示图池平均星数
 - **展示**：otdb 风格卡片——槽位配色（NM 蓝/HD 黄/HR 红/DT 紫/FM 青/TB 棕/EZ 绿）、SR 难度渐变色、封面 + 槽位角标，悬停展开按 mods 调整后的 CS/HP/OD/AR 属性条与 BPM/时长
-- **收藏**：登录用户可收藏图池；列表支持搜索、按更新/收藏数/平均星数排序
+- **评价（PoolTesting）**：对图池每张图按 1-5 星 + 100 字理由评价；图池页显示综合评分
+- **收藏与推荐**：推荐人名单公开；上传者可给每张图加 ≤20 字备注
+- **历史版本**：图池每次保存留一份快照，保留最近 5 个版本
+- **筛选**：名称 / 上传者 / 平均星数上下限 / 收藏数下限 / 只看已收藏，输入即自动筛选
 - **权限**：所有人可浏览；仅创建者（或管理员）可编辑/删除
 - 初版仅支持 osu!std 谱面（与 otdb 一致）
+
+### 抽卡系统
+
+- **抽卡**：卡池分 N/R/SR/SSR 四个稀有度（默认占位卡面，后续替换为 osu! 玩家卡）；卡包分基础（100 币）/高级（300 币）/豪华（1000 币）三档，开包时先按卡包权重定稀有度、再从该稀有度等概率抽一张，无保底
+- **货币**：任务页领取（每日签到 50，上传图池/发表评价/收藏/推荐等一次性任务），货币流水记录在 `CoinTransaction`
+- **商城**：货币购买卡包（购买后进背包，抽卡页打开）；5000 币定制专属卡（SSR 稀有度、不进公共卡池）
+- 页面：/gacha/ 抽卡、/shop/ 商城、/tasks/ 任务、/collection/ 我的卡片；默认卡池与卡包在首次访问时自动初始化（`core/gacha.py` 的 `DEFAULT_CARDS` / `DEFAULT_PACKS`）
+
+### 社交与交易
+
+- **玩家列表 /users/**：所有用户与持卡数，可搜索
+- **用户主页 /users/\<id\>/**：公开展示该用户的卡片收藏
+- **交易 /trades/**：货币与卡片任意组合互换；接收方接受时原子结算（校验卡片归属与双方余额），涉及的卡被转手后其余待处理交易自动取消
+
+### 管理控制台 /console/
+
+仅 `is_admin` 用户可见：发放已有卡到指定账户、创建新卡（导入公共卡池或直接发到账户）、发放货币。
+
+## 部署（生产）
+
+1. 服务器上安装 Python 3.12+ 与 PostgreSQL，克隆仓库后建 venv 并 `pip install -r requirements.txt`
+2. `.env` 生产配置：
+
+   ```dotenv
+   DEBUG=0
+   DJANGO_SECRET_KEY=<随机长字符串>
+   ALLOWED_HOSTS=chart.example.com
+   APP_URL=https://chart.example.com
+   OSU_CLIENT_ID=...
+   OSU_CLIENT_SECRET=...
+   DB_ENGINE=postgresql
+   DB_NAME=osuchart
+   DB_USER=osuchart
+   DB_PASSWORD=...
+   ```
+
+   `DEBUG=0` 时未设置随机 `DJANGO_SECRET_KEY` 会直接拒绝启动；cookie 自动切为仅 HTTPS 传输，并信任 `APP_URL` 的 CSRF 来源与反代 `X-Forwarded-Proto` 头。
+3. osu! 开发者后台把 OAuth 回调改为 `https://你的域名/auth/osu/callback/`
+4. 初始化：`manage.py migrate` + `manage.py collectstatic`（收集到 `STATIC_ROOT`，默认 `data/staticfiles/`）
+5. WSGI：Linux 用 `gunicorn chart.wsgi:application -b 127.0.0.1:8000`（Windows 用 `waitress-serve --listen=127.0.0.1:8000 chart.wsgi:application`），前置 nginx 反代 HTTPS 并直接托管 `STATIC_ROOT`
+6. 上线后用 `manage.py shell` 把自己的账号设为管理员：`OsuUser.objects.filter(username="你的ID").update(is_admin=True)`
+
+## 切换到 PostgreSQL
+
+1. 安装并启动 PostgreSQL（Windows 可用 EDB 安装包或便携版；服务器上用系统包管理器）。
+2. 建库建用户（在 `psql` 里执行）：
+
+   ```sql
+   CREATE USER osuchart WITH PASSWORD '换成强密码';
+   CREATE DATABASE osuchart OWNER osuchart;
+   ```
+
+3. `.env` 里设置 `DB_ENGINE=postgresql` 及 `DB_NAME/DB_USER/DB_PASSWORD/DB_HOST/DB_PORT`。
+4. 迁移表结构：`.venv\Scripts\python.exe manage.py migrate`
+
+已有 SQLite 数据需要搬过去时（先导出再导入，顺序不能反）：
+
+```bat
+:: 1. 仍用 SQLite 导出全部业务数据
+.venv\Scripts\python.exe manage.py dumpdata -e contenttypes -e sessions --indent 2 -o backup.json
+:: 2. .env 改成 DB_ENGINE=postgresql 并确认 migrate 已执行
+:: 3. 导入
+.venv\Scripts\python.exe manage.py loaddata backup.json
+```
+
+确认无误后再删除或备份 `data/db.sqlite3`。
 
 ## 目录
 
@@ -43,12 +117,11 @@ PowerShell 把 `.venv\Scripts\...` 换成 `.\.venv\Scripts\...` 即可。
 - `core/` 模型、视图、API、osu! 客户端、OAuth
 - `templates/` 页面模板；`static/core/` 样式与交互脚本
 
-## 抽卡系统
+## 致谢
 
-- **抽卡**：卡池分 N/R/SR/SSR 四个稀有度（默认占位卡面，后续替换为 osu! 玩家卡）；卡包分基础（100 币）/高级（300 币）/豪华（1000 币）三档，开包时先按卡包权重定稀有度、再从该稀有度等概率抽一张，无保底
-- **货币**：任务页领取（每日签到 50，上传图池/发表评价/收藏/推荐等一次性任务），货币流水记录在 `CoinTransaction`
-- **商城**：货币购买卡包（购买后进背包，抽卡页打开）；5000 币定制专属卡（SSR 稀有度、不进公共卡池）
-- 页面：/gacha/ 抽卡、/shop/ 商城、/tasks/ 任务、/collection/ 我的卡片；默认卡池与卡包在首次访问时自动初始化（`core/gacha.py` 的 `DEFAULT_CARDS` / `DEFAULT_PACKS`）
+- [o!TDB (otdb)](https://github.com/Sheppsu/otdb)：图池数据结构、槽位/mods 设计、按 mods 调整星数与属性的思路
+- [OCLR](https://github.com/OCLR-dev/OCLR-website)：图池展示与赛事网站整体参考
+- [ani.linxy.dev](https://ani.linxy.dev/)：抽卡 + 卡包货币系统设计参考
 
 ## 后续规划
 
