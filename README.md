@@ -47,10 +47,19 @@ PowerShell 把 `.venv\Scripts\...` 换成 `.\.venv\Scripts\...` 即可。
 
 ### 抽卡系统
 
-- **抽卡**：卡池分 N/R/SR/SSR 四个稀有度（默认占位卡面，后续替换为 osu! 玩家卡）；卡包分基础（100 币）/高级（300 币）/豪华（1000 币）三档，开包时先按卡包权重定稀有度、再从该稀有度等概率抽一张，无保底
-- **货币**：任务页领取（每日签到 50，上传图池/发表评价/收藏/推荐等一次性任务），货币流水记录在 `CoinTransaction`
-- **商城**：货币购买卡包（购买后进背包，抽卡页打开）；5000 币定制专属卡（SSR 稀有度、不进公共卡池）
-- 页面：/gacha/ 抽卡、/shop/ 商城、/tasks/ 任务、/collection/ 我的卡片；默认卡池与卡包在首次访问时自动初始化（`core/gacha.py` 的 `DEFAULT_CARDS` / `DEFAULT_PACKS`）
+- **卡池**：N / R / SR / SSR 四个稀有度（默认占位卡面，后续替换为 osu! 玩家卡）；UR 仅定制卡，不进卡池
+- **普通卡包**：10 币 = 1 抽；单抽概率 N 77% / R 20.33% / SR 2%（约 50 抽一次）/ SSR 0.67%（约 150 抽一次）；**十连保底一张 R 及以上**；**SR 50 抽保底**（出 SR/SSR 重置计数）；SSR 无保底
+- **货币**：任务页领取（每日/每周 TTH 活跃任务 + 一次性新手任务），货币流水记录在 `CoinTransaction`
+- **商城**：货币购买卡包（购买后进背包，抽卡页打开，支持十连）；1500 币（150 抽对应货币）定制专属 UR 卡，不进入公共卡池
+- 页面：/gacha/ 抽卡、/shop/ 商城、/tasks/ 任务（含日/周 TTH 进度条）、/collection/ 我的卡片
+
+### TTH 活跃追踪
+
+任务系统的日/周活跃任务以 osu! TTH（total_hits，总击打数）增长为判定依据：
+
+- 每日 05:00（UTC+8）由定时任务为所有注册用户记录一次 TTH 快照（`manage.py record_tth`，需用 Windows 任务计划程序或 cron 调度，详见命令 docstring）
+- 用户首次登录时自动记录一次基线快照
+- 每日任务：当日增长 ≥ 20,000 可领 10 币（1 抽），每周最多领取 2 次；每周任务：本周（周一 05:00 起）总增长 ≥ 300,000 可领 40 币（4 抽）
 
 ### 社交与交易
 
@@ -84,7 +93,8 @@ PowerShell 把 `.venv\Scripts\...` 换成 `.\.venv\Scripts\...` 即可。
 3. osu! 开发者后台把 OAuth 回调改为 `https://你的域名/auth/osu/callback/`
 4. 初始化：`manage.py migrate` + `manage.py collectstatic`（收集到 `STATIC_ROOT`，默认 `data/staticfiles/`）
 5. WSGI：Linux 用 `gunicorn chart.wsgi:application -b 127.0.0.1:8000`（Windows 用 `waitress-serve --listen=127.0.0.1:8000 chart.wsgi:application`），前置 nginx 反代 HTTPS 并直接托管 `STATIC_ROOT`
-6. 上线后用 `manage.py shell` 把自己的账号设为管理员：`OsuUser.objects.filter(username="你的ID").update(is_admin=True)`
+6. 配置 TTH 快照定时任务：每日 05:00（UTC+8）运行 `manage.py record_tth`（cron：`0 5 * * *`，或 Windows 任务计划程序，详见 `core/management/commands/record_tth.py` docstring）
+7. 上线后用 `manage.py shell` 把自己的账号设为管理员：`OsuUser.objects.filter(username="你的ID").update(is_admin=True)`
 
 ## 切换到 PostgreSQL
 

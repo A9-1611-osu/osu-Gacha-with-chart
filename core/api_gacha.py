@@ -4,7 +4,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-from .gacha import CUSTOM_CARD_PRICE, change_coins, claim_task, open_pack
+from .gacha import CUSTOM_CARD_PRICE, change_coins, claim_task, open_packs
 from .models import Card, CardPack, OsuUser, UserCard, UserPack
 
 
@@ -32,15 +32,21 @@ def buy_pack(request):
     pack = CardPack.objects.filter(id=data.get("pack_id")).first()
     if pack is None:
         return _error("卡包不存在。", 404)
+    count = data.get("count", 1)
+    if count not in (1, 10):
+        return _error("购买数量只能为 1 或 10。")
+    total = pack.price * count
     with transaction.atomic():
         locked = OsuUser.objects.select_for_update().get(id=user.id)
         try:
-            change_coins(locked, -pack.price, f"购买卡包：{pack.name}")
+            change_coins(locked, -total, f"购买卡包：{pack.name}×{count}")
         except ValueError:
             return _error("货币不足，去任务页赚一点吧。")
-        UserPack.objects.create(user=locked, pack=pack)
+        UserPack.objects.bulk_create(
+            UserPack(user=locked, pack=pack) for _ in range(count)
+        )
         coins = locked.coins
-    return JsonResponse({"ok": True, "coins": coins, "pack": pack.name})
+    return JsonResponse({"ok": True, "coins": coins, "pack": pack.name, "count": count})
 
 
 @require_POST
@@ -51,22 +57,26 @@ def open_user_pack(request):
     data = _json_body(request)
     if data is None:
         return _error("请求格式无效。")
-    user_pack = UserPack.objects.filter(id=data.get("user_pack_id"), user=user).first()
-    if user_pack is None:
+    pack = CardPack.objects.filter(id=data.get("pack_id")).first()
+    if pack is None:
         return _error("卡包不存在。", 404)
+    count = data.get("count", 1)
+    if count not in (1, 10):
+        return _error("开箱数量只能为 1 或 10。")
     try:
-        card = open_pack(user_pack)
+        cards = open_packs(user, pack, count)
     except ValueError as exc:
         return _error(str(exc))
+    user.refresh_from_db(fields=["pulls_since_sr"])
     return JsonResponse(
         {
             "ok": True,
-            "card": {
-                "name": card.name,
-                "description": card.description,
-                "rarity": card.rarity,
-            },
-            "remaining": UserPack.objects.filter(user=user).count(),
+            "cards": [
+                {"name": c.name, "description": c.description, "rarity": c.rarity}
+                for c in cards
+            ],
+            "remaining": UserPack.objects.filter(user=user, pack=pack).count(),
+            "pulls_since_sr": user.pulls_since_sr,
         }
     )
 
@@ -109,7 +119,7 @@ def custom_card(request):
         card = Card.objects.create(
             name=name,
             description=description,
-            rarity=4,
+            rarity=5,
             is_custom=True,
             created_by=locked,
         )

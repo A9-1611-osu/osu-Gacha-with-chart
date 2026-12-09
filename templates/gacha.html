@@ -3,30 +3,34 @@
 {% block title %}抽卡 · osu!Chart{% endblock %}
 {% block body %}
 <h1>抽卡</h1>
-<p class="page-sub">打开卡包，从卡池中随机获得一张卡。卡包越高级，稀有卡几率越高。</p>
+<p class="page-sub">
+    打开卡包，从卡池中随机获得一张卡。十连保底一张 R 及以上；SR 50 抽内保底，SSR 无保底。<br>
+    距离 SR 保底还剩 <strong id="pity-remaining">{{ pity_remaining }}</strong> 抽。
+</p>
 
-{% if not pack_groups %}
+{% if not packs %}
 <div class="panel muted">你还没有卡包，去 <a href="/shop/">商城</a> 购买，或到 <a href="/tasks/">任务页</a> 赚货币。</div>
 {% else %}
 <div class="pack-list">
-    {% for pack, ids in pack_groups %}
+    {% for p in packs %}
     <div class="pack-item">
         <div class="pack-info">
-            <strong>{{ pack.name }}</strong>
-            <span class="muted small">× {{ ids|length }}</span>
+            <strong>{{ p.obj.name }}</strong>
+            <span class="muted small">× <span class="pack-count" data-pack-id="{{ p.obj.id }}">{{ p.count }}</span></span>
         </div>
-        <button type="button" class="btn btn-primary open-pack-btn" data-user-pack-id="{{ ids.0 }}">打开</button>
+        <div class="pack-actions">
+            <button type="button" class="btn btn-primary open-pack-btn" data-pack-id="{{ p.obj.id }}" data-count="1">打开</button>
+            {% if p.count >= 10 %}
+            <button type="button" class="btn btn-primary open-pack-btn" data-pack-id="{{ p.obj.id }}" data-count="10">十连打开</button>
+            {% endif %}
+        </div>
     </div>
     {% endfor %}
 </div>
 {% endif %}
 
 <div id="draw-result" class="hidden">
-    <div id="drawn-card" class="card-face">
-        <p class="card-rarity"></p>
-        <p class="card-name"></p>
-        <p class="card-desc"></p>
-    </div>
+    <div id="drawn-cards" class="card-grid"></div>
     <p class="muted small">已加入 <a href="/collection/">我的卡片</a></p>
 </div>
 

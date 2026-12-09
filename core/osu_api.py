@@ -118,3 +118,9 @@ def get_star_rating(beatmap_id: int, mods: list[str]) -> float | None:
         {"mods": sr_mods, "ruleset": "osu"},
     )
     return (data.get("attributes") or {}).get("star_rating")
+
+
+def get_user_total_hits(user_id: int) -> int | None:
+    """查询用户的 total_hits（TTH）；查不到返回 None。"""
+    data = _get(f"/users/{user_id}/osu", params={"key": "id"})
+    return (data.get("statistics") or {}).get("total_hits")

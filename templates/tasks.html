@@ -3,7 +3,11 @@
 {% block title %}任务 · osu!Chart{% endblock %}
 {% block body %}
 <h1>任务</h1>
-<p class="page-sub">完成任务获得货币，货币可在 <a href="/shop/">商城</a> 购买卡包。当前货币：🪙 <strong id="coin-count">{{ request.osu_user.coins }}</strong></p>
+<p class="page-sub">
+    完成任务获得货币（10 币 = 1 抽），货币可在 <a href="/shop/">商城</a> 购买卡包。
+    当前货币：🪙 <strong id="coin-count">{{ request.osu_user.coins }}</strong><br>
+    每日/每周活跃任务根据你的 osu! TTH（总击打数）增长判定，每日 05:00、每周一 05:00 刷新。
+</p>
 
 <div class="task-list">
     {% for task in tasks %}
@@ -11,8 +15,15 @@
         <div class="task-info">
             <strong>{{ task.name }}</strong>
             <span class="task-reward">+🪙 {{ task.reward }}</span>
-            {% if task.daily %}<span class="task-tag">每日</span>{% endif %}
+            {% if task.kind == "daily" %}<span class="task-tag">每日</span>{% endif %}
+            {% if task.kind == "weekly" %}<span class="task-tag">每周</span>{% endif %}
             <p class="muted small">{{ task.description }}</p>
+            {% if task.progress %}
+            <div class="task-progress">
+                <div class="task-progress-bar" style="width: {{ task.progress_pct }}%"></div>
+            </div>
+            <p class="muted small">进度：{{ task.progress }}{% if task.limit %} · {{ task.limit }}{% endif %}</p>
+            {% endif %}
         </div>
         {% if task.claimed %}
         <button type="button" class="btn" disabled>已领取</button>

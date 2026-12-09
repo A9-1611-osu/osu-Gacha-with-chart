@@ -482,3 +482,14 @@ a:hover { text-decoration: underline; }
 .trade-card { font-weight: 600; }
 .trade-arrow { color: var(--text-dim); font-size: 20px; }
 .trade-actions { display: flex; gap: 10px; margin-top: 12px; }
+
+/* 任务进度条 / 卡包操作 */
+.task-progress {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--bg-overlay);
+  overflow: hidden;
+}
+.task-progress-bar { height: 100%; background: var(--accent); }
+.pack-actions { display: flex; gap: 8px; }

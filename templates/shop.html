@@ -12,15 +12,18 @@
         <h3>{{ pack.obj.name }}</h3>
         <p class="muted small">{{ pack.obj.description }}</p>
         <p class="muted small">概率：{{ pack.odds }}</p>
-        <p><strong>🪙 {{ pack.obj.price }}</strong></p>
-        <button type="button" class="btn btn-primary buy-pack-btn" data-pack-id="{{ pack.obj.id }}">购买</button>
+        <p><strong>🪙 {{ pack.obj.price }}</strong> / 抽</p>
+        <div class="pack-actions">
+            <button type="button" class="btn btn-primary buy-pack-btn" data-pack-id="{{ pack.obj.id }}" data-count="1" data-label="购买">购买</button>
+            <button type="button" class="btn btn-primary buy-pack-btn" data-pack-id="{{ pack.obj.id }}" data-count="10" data-label="十连（保底 R）">十连（保底 R）</button>
+        </div>
     </div>
     {% endfor %}
 </div>
 
 <h2 class="section-title">定制卡</h2>
 <div class="panel">
-    <p class="muted">付出 🪙 {{ custom_price }} 定制一张只属于你自己的卡（SSR 稀有度，不进入公共卡池）。</p>
+    <p class="muted">付出 🪙 {{ custom_price }}（150 抽对应货币）定制一张只属于你自己的卡（UR 稀有度，不进入公共卡池）。</p>
     <div class="field">
         <label for="custom-name">卡名（1-64 字）</label>
         <input id="custom-name" maxlength="64">

@@ -214,19 +214,29 @@ def dev_login(request):
 
 
 def gacha_page(request):
-    from .gacha import ensure_default_gacha_data
+    from .gacha import SR_PITY, ensure_default_gacha_data
 
     user = request.osu_user
     if user is None:
         return redirect("login")
     ensure_default_gacha_data()
-    packs = {}
+    packs = []
+    counts = {}
+    for user_pack in user.packs.select_related("pack"):
+        counts[user_pack.pack_id] = counts.get(user_pack.pack_id, 0) + 1
+    seen = set()
     for user_pack in user.packs.select_related("pack").order_by("created_at"):
-        packs.setdefault(user_pack.pack, []).append(user_pack.id)
+        if user_pack.pack_id in seen:
+            continue
+        seen.add(user_pack.pack_id)
+        packs.append({"obj": user_pack.pack, "count": counts[user_pack.pack_id]})
     return render(
         request,
         "gacha.html",
-        {"pack_groups": packs.items()},
+        {
+            "packs": packs,
+            "pity_remaining": SR_PITY - user.pulls_since_sr,
+        },
     )
 
 

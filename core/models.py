@@ -24,11 +24,27 @@ class OsuUser(models.Model):
     avatar_url = models.CharField(max_length=512, default="")
     is_admin = models.BooleanField(default=False)
     coins = models.PositiveIntegerField(default=0)  # 抽卡货币
+    pulls_since_sr = models.PositiveIntegerField(default=0)  # SR 保底计数
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return self.username
+
+
+class TthRecord(models.Model):
+    """每日 05:00（UTC+8）记录的用户 total_hits，用于计算日/周活跃增长。"""
+
+    user = models.ForeignKey(OsuUser, models.CASCADE, related_name="tth_records")
+    recorded_on = models.DateField()  # 活动日：05:00 前算前一天
+    total_hits = models.BigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "recorded_on"], name="tth_record_unique"
+            )
+        ]
 
 
 class Mappool(models.Model):
@@ -164,7 +180,7 @@ class MappoolVersion(models.Model):
 
 # ---- 抽卡系统 ----
 
-RARITIES = [(1, "N"), (2, "R"), (3, "SR"), (4, "SSR")]
+RARITIES = [(1, "N"), (2, "R"), (3, "SR"), (4, "SSR"), (5, "UR")]  # UR 仅定制卡
 RARITY_NAMES = dict(RARITIES)
 
 

@@ -81,6 +81,22 @@ def login_identity(request, identity: dict) -> OsuUser:
             "avatar_url": identity.get("avatar_url") or "",
         },
     )
+    _record_tth_baseline(user)
     request.session["osu_user_id"] = user.id
     request.session.set_expiry(settings.SESSION_COOKIE_AGE)
     return user
+
+
+def _record_tth_baseline(user: OsuUser):
+    """首次登录时记录 TTH 基线快照，用于后续日/周增长计算。失败不影响登录。"""
+    if user.tth_records.exists():
+        return
+    try:
+        from .gacha import record_tth
+        from .osu_api import get_user_total_hits
+
+        hits = get_user_total_hits(user.id)
+        if hits is not None:
+            record_tth(user, hits)
+    except Exception:
+        pass
