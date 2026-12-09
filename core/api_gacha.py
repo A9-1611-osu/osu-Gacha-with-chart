@@ -46,7 +46,7 @@ def buy_pack(request):
             "ok": True,
             "coins": user.coins,
             "cards": [
-                {"name": c.name, "description": c.description, "rarity": c.rarity}
+                {"name": c.name, "description": c.description, "rarity": c.rarity, "avatar_url": c.avatar_url}
                 for c in cards
             ],
             "pulls_since_sr": user.pulls_since_sr,
@@ -77,7 +77,7 @@ def open_user_pack(request):
         {
             "ok": True,
             "cards": [
-                {"name": c.name, "description": c.description, "rarity": c.rarity}
+                {"name": c.name, "description": c.description, "rarity": c.rarity, "avatar_url": c.avatar_url}
                 for c in cards
             ],
             "remaining": UserPack.objects.filter(user=user, pack=pack).count(),

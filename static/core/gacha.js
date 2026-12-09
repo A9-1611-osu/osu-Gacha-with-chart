@@ -51,6 +51,9 @@
       el.className = "card-face card-reveal";
       el.style.borderColor = rarityColor;
       el.innerHTML =
+        (c.avatar_url
+          ? `<img class="card-avatar" src="${c.avatar_url}" alt="" loading="lazy">`
+          : "") +
         `<p class="card-rarity" style="color: ${rarityColor}"></p>` +
         `<p class="card-name"></p><p class="card-desc"></p>`;
       el.querySelector(".card-rarity").textContent = rarityName;

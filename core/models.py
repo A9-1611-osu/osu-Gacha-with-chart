@@ -193,6 +193,16 @@ class Card(models.Model):
     created_by = models.ForeignKey(
         OsuUser, models.SET_NULL, null=True, blank=True, related_name="custom_cards"
     )
+    # 玩家卡字段（osu_id 非空即玩家卡）
+    osu_id = models.PositiveIntegerField(unique=True, null=True, blank=True)
+    avatar_url = models.CharField(max_length=512, default="", blank=True)
+    score = models.FloatField(default=0, db_index=True)  # 稀有度分数
+    followers = models.PositiveIntegerField(default=0)
+    global_rank = models.PositiveIntegerField(null=True, blank=True)
+    mapping_followers = models.PositiveIntegerField(default=0)
+    ranked_mapsets = models.PositiveIntegerField(default=0)
+    pp = models.FloatField(null=True, blank=True)
+    stats_fetched = models.BooleanField(default=False)  # 是否已拉取完整资料
 
     def __str__(self):
         return f"[{RARITY_NAMES.get(self.rarity)}] {self.name}"

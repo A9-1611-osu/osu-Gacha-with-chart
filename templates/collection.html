@@ -12,6 +12,9 @@
 <div class="card-grid">
     {% for uc in cards %}
     <div class="card-face" style="border-color: {{ uc.card.rarity|rarity_color }}">
+        {% if uc.card.avatar_url %}
+        <img class="card-avatar" src="{{ uc.card.avatar_url }}" alt="" loading="lazy">
+        {% endif %}
         <p class="card-rarity" style="color: {{ uc.card.rarity|rarity_color }}">{{ uc.card.rarity|rarity_name }}</p>
         <p class="card-name">{{ uc.card.name }}</p>
         <p class="card-desc">{{ uc.card.description }}</p>

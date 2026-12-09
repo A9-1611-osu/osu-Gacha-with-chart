@@ -96,6 +96,17 @@
     </div>
 
     <div class="panel">
+        <h2 class="section-title">玩家卡池</h2>
+        <p class="muted small">卡池由管理命令更新：crawl_players → crawl_profiles → rescore_cards。</p>
+        <p>共 {{ player_stats.total }} 张玩家卡，已拉取资料 {{ player_stats.fetched }} 张。</p>
+        <p class="muted small">
+            {% for r, count in player_stats.by_rarity.items %}
+            {{ r|rarity_name }} {{ count }}{% if not forloop.last %} · {% endif %}
+            {% endfor %}
+        </p>
+    </div>
+
+    <div class="panel">
         <h2 class="section-title">结算 Chart</h2>
         {% if not charts %}
         <p class="muted small">还没有 Chart。</p>

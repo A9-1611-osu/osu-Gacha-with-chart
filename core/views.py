@@ -288,6 +288,14 @@ def admin_console(request):
     cards = Card.objects.order_by("rarity", "id")
     charts = Chart.objects.prefetch_related("chart_pools").order_by("-start_date")
     pools = Mappool.objects.order_by("-updated_at")
+    player_cards = Card.objects.filter(osu_id__isnull=False)
+    player_stats = {
+        "total": player_cards.count(),
+        "fetched": player_cards.filter(stats_fetched=True).count(),
+        "by_rarity": {
+            r: player_cards.filter(rarity=r).count() for r, _ in RARITY_NAMES.items()
+        },
+    }
     return render(
         request,
         "console.html",
@@ -296,6 +304,7 @@ def admin_console(request):
             "rarities": RARITY_NAMES.items(),
             "charts": charts,
             "pools": pools,
+            "player_stats": player_stats,
         },
     )
 
