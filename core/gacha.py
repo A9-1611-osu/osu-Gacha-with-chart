@@ -123,8 +123,29 @@ def _draw_one(user, weights: dict[int, float]) -> Card | None:
     return _random_card(rarity)
 
 
+def _draw_many(user, pack: CardPack, count: int) -> list[Card]:
+    """连抽 count 次（调用方需在事务内并持有 user 行锁）：
+    逐抽走 SR 保底；十连时若无 R 及以上，最后一抽强制升为 R+。"""
+    weights = _available_weights(pack)
+    cards = []
+    for _ in range(count):
+        card = _draw_one(user, weights)
+        if card is None:
+            raise ValueError("卡池为空，无法抽卡。")
+        cards.append(card)
+    if count == 10 and all(c.rarity == 1 for c in cards):
+        rarity = _pick_rarity(weights, min_rarity=2)
+        replacement = _random_card(rarity) if rarity else None
+        if replacement is not None:
+            cards[-1] = replacement  # 保底替换不影响 SR 计数
+    for card in cards:
+        UserCard.objects.create(user=user, card=card, source="pack")
+    user.save(update_fields=["pulls_since_sr"])
+    return cards
+
+
 def open_packs(user, pack: CardPack, count: int) -> list[Card]:
-    """连开 count 个卡包：逐抽走 SR 保底；十连时若无 R 及以上，最后一抽强制升为 R+。"""
+    """从背包消耗 count 个卡包并连开。"""
     with transaction.atomic():
         locked = type(user).objects.select_for_update().get(id=user.id)
         packs = list(
@@ -132,23 +153,17 @@ def open_packs(user, pack: CardPack, count: int) -> list[Card]:
         )
         if len(packs) < count:
             raise ValueError("卡包数量不足。")
-        weights = _available_weights(pack)
-        cards = []
-        for _ in range(count):
-            card = _draw_one(locked, weights)
-            if card is None:
-                raise ValueError("卡池为空，无法抽卡。")
-            cards.append(card)
-        if count == 10 and all(c.rarity == 1 for c in cards):
-            rarity = _pick_rarity(weights, min_rarity=2)
-            replacement = _random_card(rarity) if rarity else None
-            if replacement is not None:
-                cards[-1] = replacement  # 保底替换不影响 SR 计数
-        for card in cards:
-            UserCard.objects.create(user=locked, card=card, source="pack")
-        locked.save(update_fields=["pulls_since_sr"])
+        cards = _draw_many(locked, pack, count)
         UserPack.objects.filter(id__in=[p.id for p in packs]).delete()
         return cards
+
+
+def buy_and_open(user, pack: CardPack, count: int) -> list[Card]:
+    """购买卡包并立即打开（不经过背包）。"""
+    with transaction.atomic():
+        locked = type(user).objects.select_for_update().get(id=user.id)
+        change_coins(locked, -pack.price * count, f"购买并打开：{pack.name}×{count}")
+        return _draw_many(locked, pack, count)
 
 
 def change_coins(user, amount: int, reason: str):

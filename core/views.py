@@ -214,13 +214,23 @@ def dev_login(request):
 
 
 def gacha_page(request):
-    from .gacha import SR_PITY, ensure_default_gacha_data
+    from .gacha import CUSTOM_CARD_PRICE, SR_PITY, ensure_default_gacha_data
 
     user = request.osu_user
     if user is None:
         return redirect("login")
     ensure_default_gacha_data()
-    packs = []
+    # 在售卡包（含概率说明）
+    sale_packs = []
+    for pack in CardPack.objects.all():
+        total = sum(pack.weights.values()) or 1
+        odds = " · ".join(
+            f"{RARITY_NAMES.get(int(r), r)} {round(w / total * 100, 2)}%"
+            for r, w in sorted(pack.weights.items(), key=lambda kv: int(kv[0]))
+        )
+        sale_packs.append({"obj": pack, "odds": odds})
+    # 背包里已有的卡包（改版前购入的仍可打开）
+    owned = []
     counts = {}
     for user_pack in user.packs.select_related("pack"):
         counts[user_pack.pack_id] = counts.get(user_pack.pack_id, 0) + 1
@@ -229,40 +239,22 @@ def gacha_page(request):
         if user_pack.pack_id in seen:
             continue
         seen.add(user_pack.pack_id)
-        packs.append({"obj": user_pack.pack, "count": counts[user_pack.pack_id]})
+        owned.append({"obj": user_pack.pack, "count": counts[user_pack.pack_id]})
     return render(
         request,
         "gacha.html",
         {
-            "packs": packs,
+            "sale_packs": sale_packs,
+            "owned_packs": owned,
             "pity_remaining": SR_PITY - user.pulls_since_sr,
+            "custom_price": CUSTOM_CARD_PRICE,
         },
     )
 
 
 def shop_page(request):
-    from .gacha import CUSTOM_CARD_PRICE, ensure_default_gacha_data
-
-    user = request.osu_user
-    if user is None:
-        return redirect("login")
-    ensure_default_gacha_data()
-    packs = []
-    for pack in CardPack.objects.all():
-        total = sum(pack.weights.values()) or 1
-        odds = " · ".join(
-            f"{RARITY_NAMES.get(int(r), r)} {round(w / total * 100, 2)}%"
-            for r, w in sorted(pack.weights.items(), key=lambda kv: int(kv[0]))
-        )
-        packs.append({"obj": pack, "odds": odds})
-    return render(
-        request,
-        "shop.html",
-        {
-            "packs": packs,
-            "custom_price": CUSTOM_CARD_PRICE,
-        },
-    )
+    # 商城已合并进抽卡页
+    return redirect("gacha")
 
 
 def tasks_page(request):

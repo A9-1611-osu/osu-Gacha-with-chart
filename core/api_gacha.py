@@ -4,7 +4,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-from .gacha import CUSTOM_CARD_PRICE, change_coins, claim_task, open_packs
+from .gacha import CUSTOM_CARD_PRICE, buy_and_open, change_coins, claim_task, open_packs
 from .models import Card, CardPack, OsuUser, UserCard, UserPack
 
 
@@ -23,6 +23,7 @@ def _json_body(request):
 
 @require_POST
 def buy_pack(request):
+    """购买卡包并立即打开，返回抽到的卡。"""
     user = request.osu_user
     if user is None:
         return _error("请先登录。", 401)
@@ -35,18 +36,22 @@ def buy_pack(request):
     count = data.get("count", 1)
     if count not in (1, 10):
         return _error("购买数量只能为 1 或 10。")
-    total = pack.price * count
-    with transaction.atomic():
-        locked = OsuUser.objects.select_for_update().get(id=user.id)
-        try:
-            change_coins(locked, -total, f"购买卡包：{pack.name}×{count}")
-        except ValueError:
-            return _error("货币不足，去任务页赚一点吧。")
-        UserPack.objects.bulk_create(
-            UserPack(user=locked, pack=pack) for _ in range(count)
-        )
-        coins = locked.coins
-    return JsonResponse({"ok": True, "coins": coins, "pack": pack.name, "count": count})
+    try:
+        cards = buy_and_open(user, pack, count)
+    except ValueError as exc:
+        return _error(str(exc))
+    user.refresh_from_db(fields=["coins", "pulls_since_sr"])
+    return JsonResponse(
+        {
+            "ok": True,
+            "coins": user.coins,
+            "cards": [
+                {"name": c.name, "description": c.description, "rarity": c.rarity}
+                for c in cards
+            ],
+            "pulls_since_sr": user.pulls_since_sr,
+        }
+    )
 
 
 @require_POST

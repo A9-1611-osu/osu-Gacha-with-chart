@@ -1,4 +1,4 @@
-// 抽卡 / 商城 / 任务页的交互：买包、开包（单抽/十连）、领任务、定制卡。
+// 抽卡页交互：购买即开包（单抽/十连）、打开背包卡包、领任务、定制卡。
 (function () {
   "use strict";
 
@@ -30,33 +30,70 @@
     });
   }
 
-  // 商城：购买卡包（×1 / ×10）
-  document.querySelectorAll(".buy-pack-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      const errorBox = document.getElementById("shop-error");
-      try {
-        const data = await postJson("/api/gacha/buy/", {
-          pack_id: Number(btn.dataset.packId),
-          count: Number(btn.dataset.count || 1),
-        });
-        if (data.ok) {
-          updateCoins(data.coins);
-          btn.textContent = `已购入 ×${data.count}`;
-          window.setTimeout(() => { btn.textContent = btn.dataset.label; btn.disabled = false; }, 1200);
-          errorBox.textContent = "";
-        } else {
-          errorBox.textContent = data.error || "购买失败。";
+  function updatePity(pullsSinceSr) {
+    const pity = document.getElementById("pity-remaining");
+    if (pity && pullsSinceSr !== undefined) pity.textContent = String(50 - pullsSinceSr);
+  }
+
+  function showError(message) {
+    const box = document.getElementById("gacha-error") || document.getElementById("task-error");
+    if (box) box.textContent = message;
+  }
+
+  function renderCards(cards) {
+    const result = document.getElementById("draw-result");
+    const box = document.getElementById("drawn-cards");
+    if (!result || !box) return;
+    box.innerHTML = "";
+    for (const c of cards) {
+      const [rarityName, rarityColor] = RARITY[c.rarity] || RARITY[1];
+      const el = document.createElement("div");
+      el.className = "card-face card-reveal";
+      el.style.borderColor = rarityColor;
+      el.innerHTML =
+        `<p class="card-rarity" style="color: ${rarityColor}"></p>` +
+        `<p class="card-name"></p><p class="card-desc"></p>`;
+      el.querySelector(".card-rarity").textContent = rarityName;
+      el.querySelector(".card-name").textContent = c.name;
+      el.querySelector(".card-desc").textContent = c.description;
+      box.appendChild(el);
+    }
+    result.classList.remove("hidden");
+    result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  // 购买卡包（自动打开）/ 打开背包卡包
+  function bindDrawButtons(selector, url, reloadAfter) {
+    document.querySelectorAll(selector).forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          const data = await postJson(url, {
+            pack_id: Number(btn.dataset.packId),
+            count: Number(btn.dataset.count || 1),
+          });
+          if (!data.ok) {
+            showError(data.error || "操作失败。");
+            btn.disabled = false;
+            return;
+          }
+          showError("");
+          if (data.coins !== undefined) updateCoins(data.coins);
+          updatePity(data.pulls_since_sr);
+          renderCards(data.cards);
+          // 背包开包后刷新以更新剩余数量
+          if (reloadAfter) window.setTimeout(() => window.location.reload(), 3000);
+        } catch {
+          showError("网络错误。");
           btn.disabled = false;
         }
-      } catch {
-        errorBox.textContent = "网络错误。";
-        btn.disabled = false;
-      }
+      });
     });
-  });
+  }
+  bindDrawButtons(".buy-pack-btn", "/api/gacha/buy/", false);
+  bindDrawButtons(".open-pack-btn", "/api/gacha/open/", true);
 
-  // 商城：定制卡
+  // 定制卡
   const customBtn = document.getElementById("custom-card-btn");
   if (customBtn) {
     customBtn.addEventListener("click", async () => {
@@ -83,55 +120,16 @@
     });
   }
 
-  // 抽卡：打开卡包（单抽 / 十连）
-  document.querySelectorAll(".open-pack-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      const data = await postJson("/api/gacha/open/", {
-        pack_id: Number(btn.dataset.packId),
-        count: Number(btn.dataset.count || 1),
-      });
-      if (!data.ok) {
-        window.alert(data.error || "打开失败。");
-        btn.disabled = false;
-        return;
-      }
-      const result = document.getElementById("draw-result");
-      const box = document.getElementById("drawn-cards");
-      box.innerHTML = "";
-      for (const c of data.cards) {
-        const [rarityName, rarityColor] = RARITY[c.rarity] || RARITY[1];
-        const el = document.createElement("div");
-        el.className = "card-face card-reveal";
-        el.style.borderColor = rarityColor;
-        el.innerHTML =
-          `<p class="card-rarity" style="color: ${rarityColor}"></p>` +
-          `<p class="card-name"></p><p class="card-desc"></p>`;
-        el.querySelector(".card-rarity").textContent = rarityName;
-        el.querySelector(".card-name").textContent = c.name;
-        el.querySelector(".card-desc").textContent = c.description;
-        box.appendChild(el);
-      }
-      result.classList.remove("hidden");
-      result.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      const pity = document.getElementById("pity-remaining");
-      if (pity) pity.textContent = String(50 - data.pulls_since_sr);
-      // 刷新页面以更新剩余卡包列表
-      window.setTimeout(() => window.location.reload(), 3000);
-    });
-  });
-
   // 任务：领取奖励
   document.querySelectorAll(".claim-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       btn.disabled = true;
-      const errorBox = document.getElementById("task-error");
       const data = await postJson("/api/gacha/claim/", { task_key: btn.dataset.taskKey });
       if (data.ok) {
         updateCoins(data.coins);
         btn.textContent = `已领取 +${data.reward}`;
       } else {
-        errorBox.textContent = data.error || "领取失败。";
+        showError(data.error || "领取失败。");
         btn.disabled = false;
       }
     });
