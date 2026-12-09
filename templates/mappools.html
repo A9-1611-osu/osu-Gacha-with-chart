@@ -26,16 +26,16 @@
 {% else %}
 <div class="pool-list">
     {% for pool in pools %}
-    <a class="pool-card" href="/mappools/{{ pool.id }}/">
-        <h2>{{ pool.name }}</h2>
+    <div class="pool-card">
+        <h2><a class="pool-card-link" href="/mappools/{{ pool.id }}/">{{ pool.name }}</a></h2>
         <div class="pool-meta">
             {{ pool.beatmap_count }} 张图 · 平均 {{ pool.avg_star_rating|floatformat:2 }}★ ·
             ☆ {{ pool.favorite_count }} ·
-            {% if pool.submitted_by %}<a href="/users/{{ pool.submitted_by.id }}/">{{ pool.submitted_by.username }}</a>{% else %}未知{% endif %} 上传
+            {% if pool.submitted_by %}<a class="pool-meta-link" href="/users/{{ pool.submitted_by.id }}/">{{ pool.submitted_by.username }}</a>{% else %}未知{% endif %} 上传
         </div>
         {% if pool.description %}<div class="pool-meta">{{ pool.description|truncatechars:80 }}</div>{% endif %}
         <div class="pool-meta">更新于 {{ pool.updated_at|date:"Y-m-d H:i" }}</div>
-    </a>
+    </div>
     {% endfor %}
 </div>
 {% endif %}

@@ -101,6 +101,7 @@ a:hover { text-decoration: underline; }
 .pool-filter input { flex: 1; max-width: 360px; }
 .pool-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
 .pool-card {
+  position: relative;
   display: block;
   background: var(--bg-raised);
   border: 1px solid var(--border);
@@ -108,8 +109,13 @@ a:hover { text-decoration: underline; }
   padding: 16px 20px;
   color: var(--text);
 }
-.pool-card:hover { border-color: var(--accent); text-decoration: none; }
+.pool-card:hover { border-color: var(--accent); }
 .pool-card h2 { margin: 0 0 6px; font-size: 17px; }
+/* 标题链接通过 ::after 铺满整张卡片，避免 a 嵌套 a */
+.pool-card-link { color: var(--text); }
+.pool-card-link:hover { text-decoration: none; }
+.pool-card-link::after { content: ""; position: absolute; inset: 0; }
+.pool-meta-link { position: relative; z-index: 1; }
 .pool-meta { color: var(--text-dim); font-size: 13px; }
 
 /* 图池详情 */
