@@ -226,7 +226,10 @@ class UserCard(models.Model):
 
 
 class TaskRecord(models.Model):
-    """任务领取记录；每日任务按日期区分。"""
+    """任务领取记录；一次性任务用 date.min，每日任务按活动日，每周任务按周一。
+
+    唯一性由领取逻辑在行锁内保证（同一周限领多次的任务会写多条同日期记录）。
+    """
 
     user = models.ForeignKey(OsuUser, models.CASCADE, related_name="task_records")
     task_key = models.CharField(max_length=32)
@@ -234,10 +237,8 @@ class TaskRecord(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["user", "task_key", "claimed_on"], name="task_record_unique"
-            )
+        indexes = [
+            models.Index(fields=["user", "task_key", "claimed_on"]),
         ]
 
 
@@ -279,3 +280,50 @@ class TradeCard(models.Model):
     trade = models.ForeignKey(TradeOffer, models.CASCADE, related_name="trade_cards")
     user_card = models.ForeignKey(UserCard, models.CASCADE, related_name="in_trades")
     side = models.CharField(max_length=8)  # offer / request
+
+
+# ---- Chart（半月图池挑战）----
+
+CHART_JOIN_REWARD = 10  # 参与奖励（1 抽）
+# 排名奖励（抽数，高档位累计低档）：前 50% +2 抽，前 20% +2 抽，前 5% +3 抽
+CHART_RANK_REWARDS = [(0.05, 30), (0.20, 20), (0.50, 20)]  # (百分位阈值, 币)
+
+
+class Chart(models.Model):
+    """半月 Chart：由若干图池组成，结束后按成绩排名发奖。"""
+
+    name = models.CharField(max_length=128)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    pools = models.ManyToManyField(Mappool, through="ChartPool", related_name="charts")
+    settled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
+class ChartPool(models.Model):
+    chart = models.ForeignKey(Chart, models.CASCADE, related_name="chart_pools")
+    mappool = models.ForeignKey(Mappool, models.CASCADE, related_name="chart_entries")
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["chart", "mappool"], name="chart_pool_unique")
+        ]
+
+
+class ChartEntry(models.Model):
+    """Chart 参与记录：提交连续 qua result link；score 待 mplink 解析后填入。"""
+
+    chart = models.ForeignKey(Chart, models.CASCADE, related_name="entries")
+    user = models.ForeignKey(OsuUser, models.CASCADE, related_name="chart_entries")
+    result_link = models.CharField(max_length=512)
+    score = models.IntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["chart", "user"], name="chart_entry_unique")
+        ]

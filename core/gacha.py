@@ -18,6 +18,7 @@ from .models import (
     Card,
     CardPack,
     CoinTransaction,
+    Mappool,
     PoolReview,
     TaskRecord,
     TthRecord,
@@ -231,24 +232,50 @@ def record_tth(user, total_hits: int, day=None) -> bool:
 
 
 # ---- 任务 ----
-# kind: daily（每日，按活动日）/ weekly（每周，按周一分界线）/ once（一次性）
-# check 仅 once 任务使用，为 user -> bool。
+# kind: daily（每日，按活动日）/ weekly（每周，按周一分界线刷新）
+# 每周任务可配 limit 多次领取；领取唯一性由 claim_task 在行锁内检查保证。
+
+WEEK_REVIEW_LIMIT = 3  # 完整评价任务每周最多领取次数
 
 
-def _has_pool(user):
-    return user.submitted_mappools.exists()
+def _week_start_dt(day=None) -> datetime:
+    """本周分界线：周一 05:00（naive，与 USE_TZ=False 的模型时间一致）。"""
+    ws = week_start(day or activity_date())
+    return datetime.combine(ws, datetime.min.time()) + timedelta(hours=5)
 
 
-def _has_review(user):
-    return PoolReview.objects.filter(user=user).exists()
+def _pool_uploaded_this_week(user) -> bool:
+    return user.submitted_mappools.filter(created_at__gte=_week_start_dt()).exists()
 
 
-def _has_favorite(user):
-    return user.mappool_favorite_connections.exists()
+def _weekly_full_reviews(user) -> int:
+    """本周完成「完整评价」的图池数：图池当前所有槽位都有该用户评价，
+    且最后一个槽位的首次评价时间在本周内。"""
+    from collections import defaultdict
 
-
-def _has_recommend(user):
-    return user.mappool_recommend_connections.exists()
+    first_seen: dict[int, dict[str, datetime]] = defaultdict(dict)
+    for r in (
+        PoolReview.objects.filter(user=user)
+        .order_by("created_at")
+        .values("mappool_id", "slot", "created_at")
+    ):
+        first_seen[r["mappool_id"]].setdefault(r["slot"], r["created_at"])
+    if not first_seen:
+        return 0
+    ws_dt = _week_start_dt()
+    count = 0
+    for pool_id, slots in first_seen.items():
+        try:
+            pool = Mappool.objects.get(id=pool_id)
+        except Mappool.DoesNotExist:
+            continue
+        pool_slots = set(pool.beatmaps.values_list("slot", flat=True))
+        if not pool_slots or not pool_slots.issubset(slots):
+            continue
+        completed_at = max(slots[s] for s in pool_slots)
+        if completed_at >= ws_dt:
+            count += 1
+    return count
 
 
 TASKS = [
@@ -258,7 +285,6 @@ TASKS = [
         "description": f"当日 TTH 增长 ≥ {TTH_DAILY_TARGET:,}。每周最多领取 {TTH_DAILY_WEEKLY_LIMIT} 次，每日 05:00 刷新。",
         "reward": TTH_DAILY_REWARD,
         "kind": "daily",
-        "check": None,
     },
     {
         "key": "weekly_tth",
@@ -266,39 +292,20 @@ TASKS = [
         "description": f"本周 TTH 总增长 ≥ {TTH_WEEKLY_TARGET:,}。每周一 05:00 刷新。",
         "reward": TTH_WEEKLY_REWARD,
         "kind": "weekly",
-        "check": None,
     },
     {
-        "key": "first_pool",
+        "key": "weekly_pool",
         "name": "上传图池",
-        "description": "上传你的第一个图池。",
+        "description": "本周上传一个图池。每周一 05:00 刷新。",
         "reward": 10,
-        "kind": "once",
-        "check": _has_pool,
+        "kind": "weekly",
     },
     {
-        "key": "first_review",
-        "name": "发表评价",
-        "description": "对任意图池的谱面发表一条评价。",
-        "reward": 30,
-        "kind": "once",
-        "check": _has_review,
-    },
-    {
-        "key": "first_favorite",
-        "name": "收藏图池",
-        "description": "收藏任意一个图池。",
-        "reward": 5,
-        "kind": "once",
-        "check": _has_favorite,
-    },
-    {
-        "key": "first_recommend",
-        "name": "推荐图池",
-        "description": "推荐任意一个图池。",
-        "reward": 5,
-        "kind": "once",
-        "check": _has_recommend,
+        "key": "weekly_review",
+        "name": "完整评价图池",
+        "description": f"完整评价一个图池（评价其所有谱面）。每周最多领取 {WEEK_REVIEW_LIMIT} 次，每周一 05:00 刷新。",
+        "reward": 10,
+        "kind": "weekly",
     },
 ]
 
@@ -308,29 +315,34 @@ def _weekly_daily_claims(user, ws) -> int:
     ).count()
 
 
+def _weekly_claims(user, key: str, ws) -> int:
+    return TaskRecord.objects.filter(user=user, task_key=key, claimed_on=ws).count()
+
+
 def task_status(user):
     """返回每个任务的状态：claimed / available / progress 等展示信息。"""
     today = activity_date()
     ws = week_start(today)
-    once_done = set(
-        TaskRecord.objects.filter(user=user, claimed_on=datetime.min.date())
-        .values_list("task_key", flat=True)
-    )
-    claimed_keys = set(
-        TaskRecord.objects.filter(
-            user=user, claimed_on__in=[today, ws]
-        ).values_list("task_key", flat=True)
+    claimed_today = set(
+        TaskRecord.objects.filter(user=user, claimed_on=today).values_list(
+            "task_key", flat=True
+        )
     )
     d_growth = daily_growth(user, today)
     w_growth = weekly_growth(user, today)
     daily_claims = _weekly_daily_claims(user, ws)
+    weekly_claims = {
+        key: _weekly_claims(user, key, ws)
+        for key in ("weekly_tth", "weekly_pool", "weekly_review")
+    }
+    full_reviews = None  # 需要时再算（查询较重）
 
     result = []
     for task in TASKS:
-        item = {k: v for k, v in task.items() if k != "check"}
+        item = dict(task)
         item["progress"] = None
         if task["kind"] == "daily":
-            item["claimed"] = task["key"] in claimed_keys
+            item["claimed"] = task["key"] in claimed_today
             item["progress"] = f"{d_growth:,} / {TTH_DAILY_TARGET:,}"
             item["progress_pct"] = min(100, round(d_growth / TTH_DAILY_TARGET * 100))
             item["limit"] = f"本周已领 {daily_claims}/{TTH_DAILY_WEEKLY_LIMIT} 次"
@@ -339,16 +351,22 @@ def task_status(user):
                 and d_growth >= TTH_DAILY_TARGET
                 and daily_claims < TTH_DAILY_WEEKLY_LIMIT
             )
-        elif task["kind"] == "weekly":
-            item["claimed"] = task["key"] in claimed_keys
+        elif task["key"] == "weekly_tth":
+            item["claimed"] = weekly_claims["weekly_tth"] >= 1
             item["progress"] = f"{w_growth:,} / {TTH_WEEKLY_TARGET:,}"
             item["progress_pct"] = min(100, round(w_growth / TTH_WEEKLY_TARGET * 100))
             item["available"] = not item["claimed"] and w_growth >= TTH_WEEKLY_TARGET
-        else:
-            item["claimed"] = task["key"] in once_done
-            item["available"] = not item["claimed"] and (
-                task["check"] is None or task["check"](user)
-            )
+        elif task["key"] == "weekly_pool":
+            item["claimed"] = weekly_claims["weekly_pool"] >= 1
+            item["available"] = not item["claimed"] and _pool_uploaded_this_week(user)
+        elif task["key"] == "weekly_review":
+            if full_reviews is None:
+                full_reviews = _weekly_full_reviews(user)
+            claims = weekly_claims["weekly_review"]
+            item["claimed"] = False
+            item["limit"] = f"本周已领 {claims}/{WEEK_REVIEW_LIMIT} 次"
+            item["progress"] = f"本周完成 {full_reviews} 个图池的完整评价"
+            item["available"] = claims < WEEK_REVIEW_LIMIT and full_reviews > claims
         result.append(item)
     return result
 
@@ -360,28 +378,34 @@ def claim_task(user, key: str):
         return None, "任务不存在。"
     today = activity_date()
     ws = week_start(today)
-    if task["kind"] == "daily":
-        claimed_on = today
-    elif task["kind"] == "weekly":
-        claimed_on = ws
-    else:
-        claimed_on = datetime.min.date()
+    claimed_on = today if task["kind"] == "daily" else ws
     with transaction.atomic():
         locked = type(user).objects.select_for_update().get(id=user.id)
-        if TaskRecord.objects.filter(
-            user=locked, task_key=key, claimed_on=claimed_on
-        ).exists():
-            return None, "这个任务已经领取过了。"
         if task["kind"] == "daily":
+            if TaskRecord.objects.filter(
+                user=locked, task_key=key, claimed_on=today
+            ).exists():
+                return None, "这个任务已经领取过了。"
             if _weekly_daily_claims(locked, ws) >= TTH_DAILY_WEEKLY_LIMIT:
                 return None, "本周领取次数已用完。"
             if daily_growth(locked, today) < TTH_DAILY_TARGET:
                 return None, "今日 TTH 增长还不够。"
-        elif task["kind"] == "weekly":
+        elif key == "weekly_tth":
+            if _weekly_claims(locked, key, ws) >= 1:
+                return None, "这个任务已经领取过了。"
             if weekly_growth(locked, today) < TTH_WEEKLY_TARGET:
                 return None, "本周 TTH 增长还不够。"
-        elif task["check"] is not None and not task["check"](locked):
-            return None, "还没有完成这个任务。"
+        elif key == "weekly_pool":
+            if _weekly_claims(locked, key, ws) >= 1:
+                return None, "这个任务已经领取过了。"
+            if not _pool_uploaded_this_week(locked):
+                return None, "本周还没有上传图池。"
+        elif key == "weekly_review":
+            claims = _weekly_claims(locked, key, ws)
+            if claims >= WEEK_REVIEW_LIMIT:
+                return None, "本周领取次数已用完。"
+            if _weekly_full_reviews(locked) <= claims:
+                return None, "本周还没有新的完整评价。"
         TaskRecord.objects.create(user=locked, task_key=key, claimed_on=claimed_on)
         change_coins(locked, task["reward"], f"任务：{task['name']}")
         return task["reward"], None

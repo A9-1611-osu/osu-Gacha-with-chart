@@ -499,3 +499,7 @@ a:hover { text-decoration: underline; }
 }
 .task-progress-bar { height: 100%; background: var(--accent); }
 .pack-actions { display: flex; gap: 8px; }
+
+/* Chart */
+.chart-entry { display: flex; gap: 12px; align-items: baseline; margin: 6px 0; }
+.console-chart-row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }

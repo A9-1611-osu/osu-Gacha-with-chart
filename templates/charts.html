@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Chart · osu!Chart{% endblock %}
+{% block body %}
+<h1>Chart</h1>
+<p class="page-sub">
+    半月图池挑战：打完 Chart 内所有图池并提交连续 qua 成绩链接即算参与（+🪙 10）。
+    结算时按成绩排名发奖：前 50% / 20% / 5% 额外获得 🪙 20 / 20 / 30（高档位累计低档）。
+</p>
+
+{% if not charts %}
+<div class="panel muted">目前还没有 Chart，敬请期待。</div>
+{% else %}
+<div class="pool-list">
+    {% for chart in charts %}
+    <a class="pool-card" href="/charts/{{ chart.id }}/">
+        <h2>{{ chart.name }}</h2>
+        <div class="pool-meta">
+            {{ chart.start_date|date:"Y-m-d" }} ~ {{ chart.end_date|date:"Y-m-d" }} ·
+            {{ chart.chart_pools|length }} 个图池 · {{ chart.entry_count }} 人参与
+        </div>
+        <div class="pool-meta">{% if chart.settled %}已结算{% else %}进行中{% endif %}</div>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

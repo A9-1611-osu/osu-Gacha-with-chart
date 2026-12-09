@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import api, api_admin, api_gacha, api_trade, views
+from . import api, api_admin, api_chart, api_gacha, api_trade, views
 
 urlpatterns = [
     path("", views.mappools, name="mappools"),
@@ -51,6 +51,15 @@ urlpatterns = [
     path("api/admin/grant-card/", api_admin.grant_card, name="api_admin_grant_card"),
     path("api/admin/create-card/", api_admin.create_card, name="api_admin_create_card"),
     path("api/admin/give-coins/", api_admin.give_coins, name="api_admin_give_coins"),
+    path("api/admin/charts/create/", api_admin.create_chart, name="api_admin_create_chart"),
+    path(
+        "api/admin/charts/<int:chart_id>/settle/",
+        api_admin.settle,
+        name="api_admin_settle_chart",
+    ),
+    path("charts/", views.charts_page, name="charts"),
+    path("charts/<int:chart_id>/", views.chart_detail, name="chart_detail"),
+    path("api/charts/<int:chart_id>/enter/", api_chart.enter, name="api_chart_enter"),
     path("users/", views.users_page, name="users"),
     path("users/<int:user_id>/", views.user_profile, name="user_profile"),
     path("trades/", views.trades_page, name="trades"),

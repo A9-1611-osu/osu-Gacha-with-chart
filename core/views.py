@@ -278,7 +278,7 @@ def collection_page(request):
 
 
 def admin_console(request):
-    from .models import Card
+    from .models import Card, Chart
 
     user = request.osu_user
     if user is None:
@@ -286,10 +286,56 @@ def admin_console(request):
     if not user.is_admin:
         raise Http404()
     cards = Card.objects.order_by("rarity", "id")
+    charts = Chart.objects.prefetch_related("chart_pools").order_by("-start_date")
+    pools = Mappool.objects.order_by("-updated_at")
     return render(
         request,
         "console.html",
-        {"cards": cards, "rarities": RARITY_NAMES.items()},
+        {
+            "cards": cards,
+            "rarities": RARITY_NAMES.items(),
+            "charts": charts,
+            "pools": pools,
+        },
+    )
+
+
+# ---- Chart（半月图池挑战）----
+
+
+def charts_page(request):
+    from .models import Chart
+
+    charts = (
+        Chart.objects.annotate(entry_count=Count("entries", distinct=True))
+        .prefetch_related("chart_pools")
+        .order_by("-start_date")
+    )
+    return render(request, "charts.html", {"charts": charts})
+
+
+def chart_detail(request, chart_id: int):
+    from .models import Chart
+
+    chart = get_object_or_404(Chart, id=chart_id)
+    pools = [
+        cp.mappool
+        for cp in chart.chart_pools.select_related("mappool").order_by("order")
+    ]
+    entries = chart.entries.select_related("user").order_by("-score", "created_at")
+    user = request.osu_user
+    my_entry = None
+    if user is not None:
+        my_entry = entries.filter(user=user).first()
+    return render(
+        request,
+        "chart_detail.html",
+        {
+            "chart": chart,
+            "pools": pools,
+            "entries": entries,
+            "my_entry": my_entry,
+        },
     )
 
 

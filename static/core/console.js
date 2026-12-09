@@ -63,4 +63,23 @@
       amount: Number(document.getElementById("coins-amount").value),
     });
   });
+
+  document.getElementById("create-chart-btn").addEventListener("click", (ev) => {
+    const ids = document.getElementById("chart-pool-ids").value
+      .split(",").map((s) => Number(s.trim())).filter((n) => n > 0);
+    run(ev.target, "/api/admin/charts/create/", {
+      name: document.getElementById("chart-name").value.trim(),
+      start_date: document.getElementById("chart-start").value,
+      end_date: document.getElementById("chart-end").value,
+      pool_ids: ids,
+    });
+  });
+
+  document.querySelectorAll(".settle-chart-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!window.confirm("确认结算？结算后按当前分数排名发奖，且不可再提交成绩。")) return;
+      await run(btn, `/api/admin/charts/${btn.dataset.chartId}/settle/`, {});
+      window.location.reload();
+    });
+  });
 })();

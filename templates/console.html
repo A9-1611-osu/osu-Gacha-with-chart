@@ -67,6 +67,51 @@
         </div>
         <button type="button" class="btn btn-primary" id="give-coins-btn">发放</button>
     </div>
+
+    <div class="panel">
+        <h2 class="section-title">创建 Chart</h2>
+        <div class="field">
+            <label for="chart-name">名称</label>
+            <input id="chart-name" maxlength="128" placeholder="例如：2026 年 12 月下半月 Chart">
+        </div>
+        <div class="field">
+            <label for="chart-start">开始日期</label>
+            <input id="chart-start" type="date">
+        </div>
+        <div class="field">
+            <label for="chart-end">结束日期</label>
+            <input id="chart-end" type="date">
+        </div>
+        <div class="field">
+            <label for="chart-pool-ids">图池 ID（逗号分隔，按顺序）</label>
+            <input id="chart-pool-ids" placeholder="例如：1,2,3">
+        </div>
+        <details class="muted small">
+            <summary>现有图池</summary>
+            {% for pool in pools %}
+            <p>#{{ pool.id }} {{ pool.name }}（{{ pool.submitted_by.username|default:"未知" }}）</p>
+            {% endfor %}
+        </details>
+        <button type="button" class="btn btn-primary" id="create-chart-btn">创建</button>
+    </div>
+
+    <div class="panel">
+        <h2 class="section-title">结算 Chart</h2>
+        {% if not charts %}
+        <p class="muted small">还没有 Chart。</p>
+        {% else %}
+            {% for chart in charts %}
+            <div class="console-chart-row">
+                <span>{{ chart.name }}（{{ chart.chart_pools|length }} 池）</span>
+                {% if chart.settled %}
+                <span class="muted small">已结算</span>
+                {% else %}
+                <button type="button" class="btn settle-chart-btn" data-chart-id="{{ chart.id }}">结算</button>
+                {% endif %}
+            </div>
+            {% endfor %}
+        {% endif %}
+    </div>
 </div>
 
 <p class="error-text" id="console-error"></p>

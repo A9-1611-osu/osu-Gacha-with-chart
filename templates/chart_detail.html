@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ chart.name }} · Chart · osu!Chart{% endblock %}
+{% block body %}
+<h1>{{ chart.name }}</h1>
+<p class="page-sub">
+    {{ chart.start_date|date:"Y-m-d" }} ~ {{ chart.end_date|date:"Y-m-d" }} ·
+    {% if chart.settled %}已结算{% else %}进行中{% endif %}
+</p>
+
+<h2 class="section-title">图池</h2>
+<div class="pool-list">
+    {% for pool in pools %}
+    <a class="pool-card" href="/mappools/{{ pool.id }}/">
+        <h2>{{ pool.name }}</h2>
+        <div class="pool-meta">平均 {{ pool.avg_star_rating|floatformat:2 }}★{% if pool.description %} · {{ pool.description|truncatechars:60 }}{% endif %}</div>
+    </a>
+    {% endfor %}
+</div>
+
+<h2 class="section-title">成绩</h2>
+{% if not entries %}
+<div class="panel muted">还没有人提交成绩。</div>
+{% else %}
+<div class="panel">
+    {% for entry in entries %}
+    <p class="chart-entry">
+        <strong>#{{ forloop.counter }}</strong>
+        <a href="/users/{{ entry.user.id }}/">{{ entry.user.username }}</a>
+        {% if entry.score is not None %}<span>{{ entry.score }}</span>{% else %}<span class="muted">待解析</span>{% endif %}
+        <a class="small" href="{{ entry.result_link }}" target="_blank" rel="noopener">成绩链接</a>
+    </p>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if request.osu_user and not chart.settled %}
+    {% if my_entry %}
+    <p class="muted">你已提交成绩（{{ my_entry.created_at|date:"Y-m-d H:i" }}），参与奖励已发放。</p>
+    {% else %}
+    <div class="panel">
+        <p class="muted small">提交连续 qua 成绩链接参与 Chart，立即获得 🪙 10。每个 Chart 每人一次。</p>
+        <div class="field">
+            <label for="chart-result-link">成绩链接</label>
+            <input id="chart-result-link" maxlength="512" placeholder="https://osu.ppy.sh/… 的 qua result 链接">
+        </div>
+        <button type="button" class="btn btn-primary" id="chart-enter-btn" data-chart-id="{{ chart.id }}">提交成绩</button>
+        <p class="error-text small" id="chart-error"></p>
+    </div>
+    {% endif %}
+{% endif %}
+
+{% csrf_token %}
+<script src="{% static 'core/chart.js' %}"></script>
+{% endblock %}
