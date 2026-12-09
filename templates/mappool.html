@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ pool.name }} · osu!Chart{% endblock %}
+{% block body %}
+<div class="pool-head">
+    <div>
+        <h1>{{ pool.name }}</h1>
+        <p class="page-sub">
+            {{ beatmaps|length }} 张图 · 平均 {{ pool.avg_star_rating|floatformat:2 }}★ ·
+            {% if pool.submitted_by %}<a href="/users/{{ pool.submitted_by.id }}/">{{ pool.submitted_by.username }}</a>{% else %}未知{% endif %} 上传 ·
+            更新于 {{ pool.updated_at|date:"Y-m-d H:i" }}
+        </p>
+        <p class="page-sub">
+            综合评分：
+            {% if overall_count %}
+                <strong class="overall-score">{{ overall_avg|floatformat:1 }}</strong> / 5（{{ overall_count }} 条评价）
+            {% else %}
+                暂无评价
+            {% endif %}
+        </p>
+        <p class="page-sub recommenders" id="recommender-list"{% if not recommenders %} hidden{% endif %}>
+            推荐人：<span id="recommender-names">{{ recommenders|join:"、" }}</span>
+        </p>
+    </div>
+    <div class="pool-actions">
+        {% if request.osu_user %}
+        <button id="recommend-btn" class="btn recommend-btn{% if is_recommended %} recommended{% endif %}"
+                data-pool-id="{{ pool.id }}" title="推荐这个图池">
+            👍 推荐 <span id="recommend-count">{{ recommenders|length }}</span>
+        </button>
+        <button id="favorite-btn" class="btn favorite-btn{% if is_favorited %} favorited{% endif %}"
+                data-pool-id="{{ pool.id }}" title="收藏">
+            ★ <span id="favorite-count">{{ favorite_count }}</span>
+        </button>
+        {% else %}
+        <span class="btn recommend-btn" title="登录后可推荐">👍 推荐 {{ recommenders|length }}</span>
+        <span class="btn favorite-btn" title="登录后可收藏">★ {{ favorite_count }}</span>
+        {% endif %}
+        {% if is_owner %}
+        <a class="btn" href="/mappools/{{ pool.id }}/edit/">编辑</a>
+        <button id="delete-btn" class="btn btn-danger" data-pool-id="{{ pool.id }}">删除</button>
+        {% endif %}
+    </div>
+</div>
+{% if pool.description %}<div class="panel pool-desc">{{ pool.description|linebreaksbr }}</div>{% endif %}
+
+<div id="mappool-container" data-pool-id="{{ pool.id }}" data-is-owner="{{ is_owner|yesno:'1,0' }}">
+    {% for b in beatmaps %}
+    <div class="beatmap-card"
+       data-slot="{{ b.slot }}"
+       data-cs="{{ b.cs }}" data-ar="{{ b.ar }}" data-od="{{ b.od }}" data-hp="{{ b.hp }}"
+       data-bpm="{{ b.bpm }}" data-length="{{ b.length }}" data-mods="{{ b.mods|join:',' }}"
+       data-sr="{{ b.star_rating }}"
+       data-title="{{ b.title }}" data-artist="{{ b.artist }}" data-mapper="{{ b.creator }}"
+       data-difficulty="{{ b.difficulty }}" data-set-id="{{ b.set_id }}" data-beatmap-id="{{ b.beatmap_id }}">
+        <div class="top-bar"></div>
+        <div class="beatmap-body">
+            <a class="beatmap-main" href="https://osu.ppy.sh/b/{{ b.beatmap_id }}" target="_blank" rel="noopener noreferrer">
+                <span class="beatmap-cover-fade-wrapper">
+                    <img class="beatmap-cover" src="https://assets.ppy.sh/beatmaps/{{ b.set_id }}/covers/cover.jpg" alt="" loading="lazy">
+                    <span class="beatmap-cover-fade"><span class="modification">{{ b.slot }}</span></span>
+                </span>
+                <span class="metadata-container">
+                    <p class="title">{{ b.title }}</p>
+                    <p class="artist">{{ b.artist }}</p>
+                    <p class="mapper">by {{ b.creator }} · BID {{ b.beatmap_id }}</p>
+                    {% if b.mods %}
+                    <p class="mods">{% for m in b.mods %}<span class="mod-chip">{{ m }}</span>{% endfor %}</p>
+                    {% endif %}
+                </span>
+            </a>
+            <div class="beatmap-note" data-slot="{{ b.slot }}" title="{% if is_owner %}点击编辑备注（20 字内）{% endif %}">
+                <span class="note-text">{{ b.note }}</span>{% if is_owner %}<span class="note-edit">✎</span>{% endif %}
+            </div>
+            <div class="star-rating-container">
+                <div class="star-rating-diff">
+                    <p class="star-rating">{{ b.star_rating|floatformat:2 }}★</p>
+                    <p class="difficulty">[{{ b.difficulty }}]</p>
+                </div>
+                <div class="difficulty-metadata-container">
+                    <div class="difficulty-metadata-row"><p class="attr-cs"></p><div class="difficulty-metadata-bar"><div class="bar bar-cs"></div></div></div>
+                    <div class="difficulty-metadata-row"><p class="attr-hp"></p><div class="difficulty-metadata-bar"><div class="bar bar-hp"></div></div></div>
+                    <div class="difficulty-metadata-row"><p class="attr-od"></p><div class="difficulty-metadata-bar"><div class="bar bar-od"></div></div></div>
+                    <div class="difficulty-metadata-row"><p class="attr-ar"></p><div class="difficulty-metadata-bar"><div class="bar bar-ar"></div></div></div>
+                    <div class="difficulty-metadata-row"><p class="attr-length"></p></div>
+                </div>
+                <button type="button" class="btn review-btn" data-slot="{{ b.slot }}">评价</button>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="panel muted">这个图池还没有添加任何谱面。</div>
+    {% endfor %}
+</div>
+
+{% if versions %}
+<details class="panel version-history">
+    <summary>历史修改记录（最近 {{ versions|length }} 次）</summary>
+    {% for v in versions %}
+    <div class="version-item">
+        <p class="version-time muted small">{% if forloop.first %}最新 · {% endif %}{{ v.created_at|date:"Y-m-d H:i" }} · {{ v.name }}</p>
+        <p class="version-slots small">{% for e in v.entries %}<span class="slot-badge small-badge" title="{{ e.title }} [{{ e.difficulty }}]">{{ e.slot }}</span>{% endfor %}</p>
+    </div>
+    {% endfor %}
+</details>
+{% endif %}
+
+<div id="review-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+        <button type="button" class="modal-close" title="关闭">×</button>
+        <div class="modal-map">
+            <img id="modal-cover" class="modal-cover" src="" alt="">
+            <div>
+                <p class="modal-slot"><span id="modal-slot" class="slot-badge"></span> <span id="modal-sr" class="muted small"></span></p>
+                <p class="modal-title" id="modal-title"></p>
+                <p class="muted small" id="modal-artist"></p>
+                <p class="muted small" id="modal-mapper"></p>
+            </div>
+        </div>
+        <div id="modal-reviews" class="modal-reviews"></div>
+        {% if request.osu_user %}
+        <form id="review-form">
+            <div class="score-input">
+                <span>评分：</span>
+                {% for i in "54321" %}
+                <label class="score-star"><input type="radio" name="score" value="{{ i }}">★</label>
+                {% endfor %}
+            </div>
+            <textarea id="review-reason" maxlength="100" rows="2" placeholder="评分理由（100 字以内）"></textarea>
+            <p class="error-text small" id="review-error"></p>
+            <button type="submit" class="btn btn-primary">提交评价</button>
+        </form>
+        {% else %}
+        <p class="muted small"><a href="/login/">登录</a>后可以评分。</p>
+        {% endif %}
+    </div>
+</div>
+
+{{ reviews_by_slot|json_script:"reviews-data" }}
+{% csrf_token %}
+<script src="{% static 'core/mappool.js' %}"></script>
+{% endblock %}

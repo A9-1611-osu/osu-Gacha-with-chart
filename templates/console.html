@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static %}
+{% load core_tags %}
+{% block title %}管理控制台 · osu!Chart{% endblock %}
+{% block body %}
+<h1>管理控制台</h1>
+<p class="page-sub">仅管理员可见。操作立即生效。</p>
+
+<div class="console-grid">
+    <div class="panel">
+        <h2 class="section-title">发放已有卡</h2>
+        <p class="muted small">把卡池或任意已有的一张卡发给指定用户。</p>
+        <div class="field">
+            <label for="grant-username">目标用户名</label>
+            <input id="grant-username" maxlength="64" placeholder="osu! 用户名">
+        </div>
+        <div class="field">
+            <label for="grant-card">卡</label>
+            <select id="grant-card">
+                {% for card in cards %}
+                <option value="{{ card.id }}">[{{ card.rarity|rarity_name }}] {{ card.name }}{% if card.is_custom %}（定制）{% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="button" class="btn btn-primary" id="grant-card-btn">发放</button>
+    </div>
+
+    <div class="panel">
+        <h2 class="section-title">创建卡</h2>
+        <p class="muted small">导入公共卡池，或直接创建到指定账户（不进卡池）。</p>
+        <div class="field">
+            <label for="create-name">卡名（1-64 字）</label>
+            <input id="create-name" maxlength="64">
+        </div>
+        <div class="field">
+            <label for="create-desc">描述（200 字以内）</label>
+            <textarea id="create-desc" maxlength="200" rows="2"></textarea>
+        </div>
+        <div class="field">
+            <label for="create-rarity">稀有度</label>
+            <select id="create-rarity">
+                {% for value, name in rarities %}
+                <option value="{{ value }}">{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label><input type="radio" name="create-mode" value="pool" checked> 导入公共卡池</label>
+            <label><input type="radio" name="create-mode" value="user"> 创建到指定账户</label>
+        </div>
+        <div class="field hidden" id="create-target-field">
+            <label for="create-username">目标用户名</label>
+            <input id="create-username" maxlength="64" placeholder="osu! 用户名">
+        </div>
+        <button type="button" class="btn btn-primary" id="create-card-btn">创建</button>
+    </div>
+
+    <div class="panel">
+        <h2 class="section-title">发放货币</h2>
+        <div class="field">
+            <label for="coins-username">目标用户名</label>
+            <input id="coins-username" maxlength="64" placeholder="osu! 用户名">
+        </div>
+        <div class="field">
+            <label for="coins-amount">数量</label>
+            <input id="coins-amount" type="number" min="1" max="1000000" step="1" value="100">
+        </div>
+        <button type="button" class="btn btn-primary" id="give-coins-btn">发放</button>
+    </div>
+</div>
+
+<p class="error-text" id="console-error"></p>
+<p class="ok-text" id="console-ok"></p>
+{% csrf_token %}
+<script src="{% static 'core/console.js' %}"></script>
+{% endblock %}

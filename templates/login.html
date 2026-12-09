@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}登录 · osu!Chart{% endblock %}
+{% block body %}
+<div class="panel login-box">
+    <h1>登录</h1>
+    <p class="muted">使用你的 osu! 账号登录后，即可上传、收藏和管理自己的图池。</p>
+    {% if error == "failed" %}<p class="error-text">登录失败，请重试。</p>{% endif %}
+    {% if error == "declined" %}<p class="error-text">你已取消 osu! 授权。</p>{% endif %}
+    {% if error == "unconfigured" %}<p class="error-text">站点尚未配置 osu! OAuth，暂时无法登录。</p>{% endif %}
+    {% if configured %}
+        <a class="btn btn-primary" href="/auth/osu/">通过 osu! 登录</a>
+    {% else %}
+        <p class="muted small">管理员需要在 .env 中设置 OSU_CLIENT_ID / OSU_CLIENT_SECRET。</p>
+    {% endif %}
+</div>
+{% endblock %}

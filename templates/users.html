@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}玩家 · osu!Chart{% endblock %}
+{% block body %}
+<h1>玩家</h1>
+<p class="page-sub">查看其他玩家的卡片收藏，或向他们发起交易。</p>
+
+<form class="pool-filter" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="搜索用户名…">
+</form>
+
+{% if not users %}
+<div class="panel muted">没有找到玩家。</div>
+{% else %}
+<div class="user-list">
+    {% for u in users %}
+    <a class="panel user-item" href="/users/{{ u.id }}/">
+        {% if u.avatar_url %}<img class="user-avatar" src="{{ u.avatar_url }}" alt="">{% endif %}
+        <span class="user-name">{{ u.username }}</span>
+        <span class="muted small">{{ u.card_count }} 张卡</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+<script src="{% static 'core/filter.js' %}"></script>
+{% endblock %}

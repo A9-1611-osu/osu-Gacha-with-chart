@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if pool %}编辑图池{% else %}上传图池{% endif %} · osu!Chart{% endblock %}
+{% block body %}
+<h1>{% if pool %}编辑图池{% else %}上传图池{% endif %}</h1>
+<p class="page-sub">
+    每行一张谱面：谱面 ID 或 osu! 链接 + 槽位（如 NM1、DT2、TB）+ 可选 mods。保存时自动从 osu! 官方 API 获取谱面数据并按 mods 计算星数。初版仅支持 osu!std。
+</p>
+
+<div class="panel">
+    <div class="field">
+        <label for="name-input">图池名称 *</label>
+        <input id="name-input" maxlength="128" value="{{ pool.name|default:'' }}" placeholder="例如：2026 春季娱乐赛 决赛图池">
+    </div>
+    <div class="field">
+        <label for="description-input">简介</label>
+        <textarea id="description-input" maxlength="1024" rows="2">{{ pool.description|default:'' }}</textarea>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="editor-toolbar">
+        <strong>谱面列表</strong>
+        <button type="button" class="btn" id="add-beatmap">+ 添加谱面</button>
+        <button type="button" class="btn" id="quick-add-toggle">快速添加</button>
+    </div>
+
+    <div id="quick-add" class="hidden">
+        <p class="muted small">两列一一对应，每行一个值；可以直接从 Google Sheets 复制两列粘贴。槽位前缀（NM/HD/HR/DT…）会自动勾选对应 mod。</p>
+        <div class="quick-add-grid">
+            <div class="field">
+                <label>谱面 ID</label>
+                <textarea id="quick-ids" rows="6" placeholder="1234567&#10;2345678"></textarea>
+            </div>
+            <div class="field">
+                <label>槽位</label>
+                <textarea id="quick-slots" rows="6" placeholder="NM1&#10;NM2"></textarea>
+            </div>
+        </div>
+        <button type="button" class="btn" id="quick-add-apply">添加这些谱面</button>
+        <hr class="sep">
+    </div>
+
+    <div id="beatmap-section"></div>
+</div>
+
+<p id="form-error" class="error-text"></p>
+<div class="editor-toolbar">
+    <button type="button" class="btn btn-primary" id="submit-btn">保存图池</button>
+    <span class="muted small">保存后图池会公开显示在首页。</span>
+</div>
+
+{{ existing|json_script:"existing-data" }}
+{% csrf_token %}
+<script src="{% static 'core/editor.js' %}"></script>
+{% endblock %}

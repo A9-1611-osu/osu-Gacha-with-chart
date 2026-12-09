@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static %}
+{% load core_tags %}
+{% block title %}我的卡片 · osu!Chart{% endblock %}
+{% block body %}
+<h1>我的卡片</h1>
+<p class="page-sub">共 {{ cards|length }} 张。去 <a href="/gacha/">抽卡</a> 获得更多。</p>
+
+{% if not cards %}
+<div class="panel muted">还没有卡片，去抽卡吧。</div>
+{% else %}
+<div class="card-grid">
+    {% for uc in cards %}
+    <div class="card-face" style="border-color: {{ uc.card.rarity|rarity_color }}">
+        <p class="card-rarity" style="color: {{ uc.card.rarity|rarity_color }}">{{ uc.card.rarity|rarity_name }}</p>
+        <p class="card-name">{{ uc.card.name }}</p>
+        <p class="card-desc">{{ uc.card.description }}</p>
+        <p class="card-meta muted small">{% if uc.card.is_custom %}定制卡 · {% endif %}{{ uc.obtained_at|date:"Y-m-d" }}</p>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

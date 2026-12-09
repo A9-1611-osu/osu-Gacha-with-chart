@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load static %}
+{% load core_tags %}
+{% block title %}交易 · osu!Chart{% endblock %}
+{% block body %}
+<h1>交易</h1>
+<p class="page-sub">用货币或卡片与其他玩家交换。到 <a href="/users/">玩家列表</a> 发起新交易。</p>
+
+<h2 class="section-title">收到的请求</h2>
+{% if not incoming %}
+<div class="panel muted">没有收到的交易请求。</div>
+{% else %}
+<div class="trade-list">
+    {% for trade in incoming %}
+    <div class="panel trade-item">
+        <div class="trade-head">
+            <a href="/users/{{ trade.from_user.id }}/"><strong>{{ trade.from_user.username }}</strong></a>
+            <span class="muted small">{{ trade.created_at|date:"Y-m-d H:i" }} · {{ trade.get_status_display }}</span>
+        </div>
+        <div class="trade-sides">
+            <div class="trade-side">
+                <p class="muted small">对方付出</p>
+                {% if trade.offer_coins %}<p>🪙 {{ trade.offer_coins }}</p>{% endif %}
+                {% for tc in trade.trade_cards.all %}
+                    {% if tc.side == "offer" %}
+                    <p class="trade-card" style="color: {{ tc.user_card.card.rarity|rarity_color }}">[{{ tc.user_card.card.rarity|rarity_name }}] {{ tc.user_card.card.name }}</p>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="trade-arrow">⇄</div>
+            <div class="trade-side">
+                <p class="muted small">你付出</p>
+                {% if trade.request_coins %}<p>🪙 {{ trade.request_coins }}</p>{% endif %}
+                {% for tc in trade.trade_cards.all %}
+                    {% if tc.side == "request" %}
+                    <p class="trade-card" style="color: {{ tc.user_card.card.rarity|rarity_color }}">[{{ tc.user_card.card.rarity|rarity_name }}] {{ tc.user_card.card.name }}</p>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% if trade.status == "pending" %}
+        <div class="trade-actions">
+            <button type="button" class="btn btn-primary trade-action-btn" data-url="/api/trades/{{ trade.id }}/accept/">接受</button>
+            <button type="button" class="btn trade-action-btn" data-url="/api/trades/{{ trade.id }}/decline/">拒绝</button>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<h2 class="section-title">发出的请求</h2>
+{% if not outgoing %}
+<div class="panel muted">没有发出的交易请求。</div>
+{% else %}
+<div class="trade-list">
+    {% for trade in outgoing %}
+    <div class="panel trade-item">
+        <div class="trade-head">
+            发给 <a href="/users/{{ trade.to_user.id }}/"><strong>{{ trade.to_user.username }}</strong></a>
+            <span class="muted small">{{ trade.created_at|date:"Y-m-d H:i" }} · {{ trade.get_status_display }}</span>
+        </div>
+        <div class="trade-sides">
+            <div class="trade-side">
+                <p class="muted small">你付出</p>
+                {% if trade.offer_coins %}<p>🪙 {{ trade.offer_coins }}</p>{% endif %}
+                {% for tc in trade.trade_cards.all %}
+                    {% if tc.side == "offer" %}
+                    <p class="trade-card" style="color: {{ tc.user_card.card.rarity|rarity_color }}">[{{ tc.user_card.card.rarity|rarity_name }}] {{ tc.user_card.card.name }}</p>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="trade-arrow">⇄</div>
+            <div class="trade-side">
+                <p class="muted small">对方付出</p>
+                {% if trade.request_coins %}<p>🪙 {{ trade.request_coins }}</p>{% endif %}
+                {% for tc in trade.trade_cards.all %}
+                    {% if tc.side == "request" %}
+                    <p class="trade-card" style="color: {{ tc.user_card.card.rarity|rarity_color }}">[{{ tc.user_card.card.rarity|rarity_name }}] {{ tc.user_card.card.name }}</p>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% if trade.status == "pending" %}
+        <div class="trade-actions">
+            <button type="button" class="btn trade-action-btn" data-url="/api/trades/{{ trade.id }}/cancel/">取消</button>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<p class="error-text" id="trade-error"></p>
+{% csrf_token %}
+<script src="{% static 'core/trade.js' %}"></script>
+{% endblock %}

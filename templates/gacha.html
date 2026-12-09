@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}抽卡 · osu!Chart{% endblock %}
+{% block body %}
+<h1>抽卡</h1>
+<p class="page-sub">打开卡包，从卡池中随机获得一张卡。卡包越高级，稀有卡几率越高。</p>
+
+{% if not pack_groups %}
+<div class="panel muted">你还没有卡包，去 <a href="/shop/">商城</a> 购买，或到 <a href="/tasks/">任务页</a> 赚货币。</div>
+{% else %}
+<div class="pack-list">
+    {% for pack, ids in pack_groups %}
+    <div class="pack-item">
+        <div class="pack-info">
+            <strong>{{ pack.name }}</strong>
+            <span class="muted small">× {{ ids|length }}</span>
+        </div>
+        <button type="button" class="btn btn-primary open-pack-btn" data-user-pack-id="{{ ids.0 }}">打开</button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div id="draw-result" class="hidden">
+    <div id="drawn-card" class="card-face">
+        <p class="card-rarity"></p>
+        <p class="card-name"></p>
+        <p class="card-desc"></p>
+    </div>
+    <p class="muted small">已加入 <a href="/collection/">我的卡片</a></p>
+</div>
+
+{% csrf_token %}
+<script src="{% static 'core/gacha.js' %}"></script>
+{% endblock %}

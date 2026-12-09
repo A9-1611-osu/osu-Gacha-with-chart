@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}任务 · osu!Chart{% endblock %}
+{% block body %}
+<h1>任务</h1>
+<p class="page-sub">完成任务获得货币，货币可在 <a href="/shop/">商城</a> 购买卡包。当前货币：🪙 <strong id="coin-count">{{ request.osu_user.coins }}</strong></p>
+
+<div class="task-list">
+    {% for task in tasks %}
+    <div class="panel task-item">
+        <div class="task-info">
+            <strong>{{ task.name }}</strong>
+            <span class="task-reward">+🪙 {{ task.reward }}</span>
+            {% if task.daily %}<span class="task-tag">每日</span>{% endif %}
+            <p class="muted small">{{ task.description }}</p>
+        </div>
+        {% if task.claimed %}
+        <button type="button" class="btn" disabled>已领取</button>
+        {% elif task.available %}
+        <button type="button" class="btn btn-primary claim-btn" data-task-key="{{ task.key }}">领取</button>
+        {% else %}
+        <button type="button" class="btn" disabled title="先完成任务条件">未达成</button>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+
+<p class="error-text" id="task-error"></p>
+{% csrf_token %}
+<script src="{% static 'core/gacha.js' %}"></script>
+{% endblock %}

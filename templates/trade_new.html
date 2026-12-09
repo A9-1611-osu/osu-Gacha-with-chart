@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load static %}
+{% load core_tags %}
+{% block title %}与 {{ target.username }} 交易 · osu!Chart{% endblock %}
+{% block body %}
+<h1>与 {{ target.username }} 交易</h1>
+<p class="page-sub">勾选双方要交换的卡片，可附货币。对方接受后生效。</p>
+
+<div class="trade-compose">
+    <div class="panel">
+        <h2 class="section-title">你付出</h2>
+        <div class="field">
+            <label for="offer-coins">货币（余额 🪙 {{ request.osu_user.coins }}）</label>
+            <input id="offer-coins" type="number" min="0" step="1" value="0">
+        </div>
+        {% if not my_cards %}
+        <p class="muted small">你没有卡片。</p>
+        {% else %}
+        <div class="trade-pick-list">
+            {% for uc in my_cards %}
+            <label class="trade-pick">
+                <input type="checkbox" class="offer-card" value="{{ uc.id }}">
+                <span style="color: {{ uc.card.rarity|rarity_color }}">[{{ uc.card.rarity|rarity_name }}] {{ uc.card.name }}</span>
+            </label>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="panel">
+        <h2 class="section-title">{{ target.username }} 付出</h2>
+        <div class="field">
+            <label for="request-coins">货币</label>
+            <input id="request-coins" type="number" min="0" step="1" value="0">
+        </div>
+        {% if not their_cards %}
+        <p class="muted small">对方没有卡片。</p>
+        {% else %}
+        <div class="trade-pick-list">
+            {% for uc in their_cards %}
+            <label class="trade-pick">
+                <input type="checkbox" class="request-card" value="{{ uc.id }}">
+                <span style="color: {{ uc.card.rarity|rarity_color }}">[{{ uc.card.rarity|rarity_name }}] {{ uc.card.name }}</span>
+            </label>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<p class="error-text" id="trade-error"></p>
+<button type="button" class="btn btn-primary" id="trade-create-btn" data-to-user-id="{{ target.id }}">发送交易请求</button>
+{% csrf_token %}
+<script src="{% static 'core/trade.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% load core_tags %}
+{% block title %}{{ profile.username }} · osu!Chart{% endblock %}
+{% block body %}
+<div class="profile-head">
+    {% if profile.avatar_url %}<img class="profile-avatar" src="{{ profile.avatar_url }}" alt="">{% endif %}
+    <div>
+        <h1>{{ profile.username }}</h1>
+        <p class="page-sub">共 {{ cards|length }} 张卡 · 注册于 {{ profile.created_at|date:"Y-m-d" }}</p>
+    </div>
+    {% if request.osu_user and not is_self %}
+    <a class="btn btn-primary" href="/trades/new/{{ profile.id }}/">发起交易</a>
+    {% endif %}
+</div>
+
+{% if not cards %}
+<div class="panel muted">TA 还没有卡片。</div>
+{% else %}
+<div class="card-grid">
+    {% for uc in cards %}
+    <div class="card-face" style="border-color: {{ uc.card.rarity|rarity_color }}">
+        <p class="card-rarity" style="color: {{ uc.card.rarity|rarity_color }}">{{ uc.card.rarity|rarity_name }}</p>
+        <p class="card-name">{{ uc.card.name }}</p>
+        <p class="card-desc">{{ uc.card.description }}</p>
+        <p class="card-meta muted small">{% if uc.card.is_custom %}定制卡 · {% endif %}{{ uc.obtained_at|date:"Y-m-d" }}</p>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

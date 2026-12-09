@@ -1,0 +1,41 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}osu!Chart 图池分享{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'core/site.css' %}">
+</head>
+<body>
+<header class="site-header">
+    <a href="/" class="site-logo">osu!<em>Chart</em></a>
+    <nav class="site-nav">
+        <a href="/">图池</a>
+        <a href="/users/">玩家</a>
+        {% if request.osu_user %}
+        <a href="/mappools/new/">上传图池</a>
+        <a href="/gacha/">抽卡</a>
+        <a href="/shop/">商城</a>
+        <a href="/tasks/">任务</a>
+        <a href="/collection/">卡片</a>
+        <a href="/trades/">交易</a>
+        {% if request.osu_user.is_admin %}<a href="/console/">控制台</a>{% endif %}
+        {% endif %}
+    </nav>
+    <div class="site-user">
+        {% if request.osu_user %}
+            <a href="/shop/" class="coin-display" title="货币，可在商城购买卡包">🪙 {{ request.osu_user.coins }}</a>
+            {% if request.osu_user.avatar_url %}<img src="{{ request.osu_user.avatar_url }}" alt="">{% endif %}
+            <span>{{ request.osu_user.username }}</span>
+            <a href="/auth/logout/" class="small">退出</a>
+        {% else %}
+            <a href="/login/" class="btn btn-primary">使用 osu! 账号登录</a>
+        {% endif %}
+    </div>
+</header>
+<main class="page">
+    {% block body %}{% endblock %}
+</main>
+</body>
+</html>

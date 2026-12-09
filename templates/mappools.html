@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}图池 · osu!Chart{% endblock %}
+{% block body %}
+<h1>公开图池</h1>
+<p class="page-sub">这里展示所有用户上传的 osu! 图池。登录后可以上传、收藏图池。</p>
+
+<form class="pool-filter" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="搜索图池名称…">
+    <input type="search" name="owner" value="{{ owner }}" placeholder="上传者…">
+    <input type="number" name="min_sr" value="{{ min_sr }}" placeholder="星数 ≥" min="0" max="15" step="0.1">
+    <input type="number" name="max_sr" value="{{ max_sr }}" placeholder="星数 ≤" min="0" max="15" step="0.1">
+    <input type="number" name="min_fav" value="{{ min_fav }}" placeholder="收藏 ≥" min="0" step="1">
+    <select name="order">
+        <option value="updated" {% if order == "updated" %}selected{% endif %}>最近更新</option>
+        <option value="favorites" {% if order == "favorites" %}selected{% endif %}>最多收藏</option>
+        <option value="sr" {% if order == "sr" %}selected{% endif %}>平均星数</option>
+    </select>
+    {% if request.osu_user %}
+    <label class="fav-filter"><input type="checkbox" name="fav" value="1" {% if fav %}checked{% endif %}> 只看已收藏</label>
+    {% endif %}
+</form>
+
+{% if not pools %}
+    <div class="panel muted">还没有符合条件的图池。</div>
+{% else %}
+<div class="pool-list">
+    {% for pool in pools %}
+    <a class="pool-card" href="/mappools/{{ pool.id }}/">
+        <h2>{{ pool.name }}</h2>
+        <div class="pool-meta">
+            {{ pool.beatmap_count }} 张图 · 平均 {{ pool.avg_star_rating|floatformat:2 }}★ ·
+            ☆ {{ pool.favorite_count }} ·
+            {% if pool.submitted_by %}<a href="/users/{{ pool.submitted_by.id }}/">{{ pool.submitted_by.username }}</a>{% else %}未知{% endif %} 上传
+        </div>
+        {% if pool.description %}<div class="pool-meta">{{ pool.description|truncatechars:80 }}</div>{% endif %}
+        <div class="pool-meta">更新于 {{ pool.updated_at|date:"Y-m-d H:i" }}</div>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+<script src="{% static 'core/filter.js' %}"></script>
+{% endblock %}
